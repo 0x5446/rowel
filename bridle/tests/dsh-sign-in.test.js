@@ -28,12 +28,18 @@ const {
 const TOKEN = 'launch-token-1'
 const COOKIE = 'dsh-auth-abc=v1.body.sig'
 
-/** A dsh 0.2 at the door. */
-function currentDsh(version = '0.2.0-rc.2') {
+/** What dsh 0.2.3 and later answer at the door without a cookie: an HTML sign-in page. */
+const SIGN_IN_PAGE = '<!doctype html><html lang="en"><head><title>Connect to this Host</title></head><body><main class="page">'
+  + '<form id="token-form" action="./" method="get"><input id="token" name="token"></form>'
+  + '<dsh-device-pairing><noscript><p>JavaScript is required to request device pairing.</p></noscript></dsh-device-pairing>'
+  + '</main></body></html>'
+
+/** A dsh 0.2 at the door; `page` is the refusal it shows a browser without a cookie. */
+function currentDsh(version = '0.2.0-rc.2', page = { type: 'text/plain', body: 'dsh web authentication required' }) {
   return listen((request, response) => {
     const url = new URL(request.url, 'http://x')
     if (request.method === 'GET' && url.pathname === '/') {
-      if (url.searchParams.get('token') !== TOKEN) return reply(response, 401, 'text/plain', 'dsh web authentication required')
+      if (url.searchParams.get('token') !== TOKEN) return reply(response, 401, page.type, page.body)
       response.writeHead(303, { location: './', 'set-cookie': `${COOKIE}; Max-Age=2592000; Path=/; HttpOnly; SameSite=Strict` })
       return response.end()
     }
@@ -101,6 +107,13 @@ test('dsh 0.2 is locked without a cookie, and names its version with one', async
   assert.deepEqual(await identifyDsh(dsh.url, 'dsh-auth-abc=expired'), { kind: 'locked' },
     'a refused cookie is "sign in again", not a version')
   assert.deepEqual(await identifyDsh(dsh.url, COOKIE), { kind: 'signed-in', version: '0.2.0-rc.2' })
+})
+
+test('dsh 0.2.3 is still recognised behind its HTML sign-in page', async (t) => {
+  const dsh = await currentDsh('0.2.3-alpha.3', { type: 'text/html; charset=utf-8', body: SIGN_IN_PAGE })
+  t.after(() => dsh.close())
+  assert.deepEqual(await identifyDsh(dsh.url), { kind: 'locked' })
+  assert.deepEqual(await identifyDsh(dsh.url, COOKIE), { kind: 'signed-in', version: '0.2.3-alpha.3' })
 })
 
 test('something that is not dsh is not identified as one', async (t) => {

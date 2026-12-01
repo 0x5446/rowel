@@ -52,7 +52,9 @@ export async function identifyDsh(base: string, cookie?: string): Promise<DshIde
   if (open.status !== 401) return { kind: 'unknown', detail: `HTTP ${String(open.status)} where dsh would answer or ask to sign in` }
   // Plenty of local services answer 401. Taking every one for a dsh would bind
   // Bridle to the wrong port — and send that service the cookie. dsh says who
-  // it is when its page refuses: "dsh web authentication required; …".
+  // it is when its page refuses: up to 0.2.2 in plain text, "dsh web
+  // authentication required; …"; from 0.2.3 with a sign-in page built around
+  // its own <dsh-device-pairing> element.
   if (!await asksForDshSignIn(origin)) return { kind: 'unknown', detail: 'asks to sign in, but not the way dsh does' }
   if (cookie === undefined) return { kind: 'locked' }
 
@@ -112,7 +114,9 @@ export function describeIdentity(identity: DshIdentity): string {
 async function asksForDshSignIn(origin: URL): Promise<boolean> {
   try {
     const page = await fetch(new URL('/', origin), { redirect: 'manual', signal: AbortSignal.timeout(3_000) })
-    return page.status === 401 && (await page.text()).includes('dsh web')
+    if (page.status !== 401) return false
+    const text = await page.text()
+    return text.includes('dsh web') || text.includes('<dsh-device-pairing')
   } catch {
     return false
   }

@@ -99,7 +99,7 @@ set-cookie: dsh-auth-ycVJGZyChAvlZRdcgHwJTDS2cj_7FBKaNcaHXjHouiw=v1.eyJ2ZXJzaW9u
 - **校验**（`:306-324, 433-443`）：签名正确、`authority` 等于本次请求的 Host、`issuedAt <= now < expiresAt`、`expiresAt - issuedAt <= cookieMaxAgeDays`。
 - **寿命**：默认 30 天，配置项 `cookieMaxAgeDays`（Connection 行的 config，`:799-804`）。绝对过期，没有续期，没有登出接口。
 - 没有 `Secure` 属性（因为 loopback 是明文 HTTP）。
-- token 错误或缺 cookie 的 index 请求返回 401，`text/plain`，正文 `dsh web authentication required; reopen the URL printed by dsh web.`（`:444-450`）。[live]
+- token 错误或缺 cookie 的 index 请求返回 401，`text/plain`，正文 `dsh web authentication required; reopen the URL printed by dsh web.`（`:444-450`）。[live] 0.2.3-alpha 起改为 `text/html` 登录页（标题 "Connect to this Host"，含 `<form id="token-form">` 和 `<dsh-device-pairing>`），不再出现 "dsh web" 字样；Bridle 两种都认（#29）。[live, 0.2.3-alpha.3]
 - 静态资源（非 index 的文件）不需要认证（`dsh-host-frontend-static/lib/index.js:49-75`）。
 
 ### 1.5 签名密钥在哪
