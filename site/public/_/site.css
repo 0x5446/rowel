@@ -433,7 +433,7 @@ main { padding-bottom: 40px; }
 .after { margin: 1.6rem 0 0; color: var(--ink-soft); font-size: 0.98rem; }
 .after a { color: var(--ink); }
 
-.get-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 40px; }
+.get-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 40px; }
 .get-card h3 { margin: 0; font-size: 1.3rem; letter-spacing: -0.01em; }
 .get-card p { margin: 0.7rem 0 1.4rem; color: var(--ink-soft); font-size: 1rem; }
 .more summary { cursor: pointer; color: var(--ink); font-weight: 600; }
