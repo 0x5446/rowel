@@ -6,11 +6,20 @@ Your agent is waiting on you — answer from anywhere.**
 When `dsh` stops to ask permission, your phone buzzes, you see the command
 or diff it wants to run, and one tap unblocks the Mac. Read what the agent
 did, answer the question it is blocked on, start the next thing from a train.
-End to end encrypted; the relay cannot read your traffic.
+
+- **End to end encrypted.** The relay in the middle carries ciphertext it has
+  no key for, and an end-to-end test checks that nothing readable crosses it.
+- **Nothing to sign up for, nothing to host.** No accounts; pairing is a QR
+  code. The relay is ours and free — or [run your own](#running-your-own-relay).
+- **Nothing collected.** No analytics, no crash reporter, no ad id in the app
+  or in Bridle.
+- **All of it is open source, for audit.** The iOS app, Bridle and its dsh
+  plugin, both relays and the protocol are in this repository under MIT —
+  read it, build it, run it yourself.
 
 **[rowel.novabox.ai](https://rowel.novabox.ai)** ·
 **[Get it on the App Store](https://apps.apple.com/app/id6807263060)** ·
-MIT, all of it: the app, Bridle, the relay, the protocol.
+[Security model](SECURITY.md)
 
 <p>
   <img src="site/public/_/shots/push.webp" width="220" alt="The lock screen: “Your agent is waiting on you”.">
@@ -27,7 +36,7 @@ MIT, all of it: the app, Bridle, the relay, the protocol.
 |---|---|---|
 | **Rowel** | the iOS app | your iPhone |
 | **Bridle** | a companion process that speaks for the harness | the Mac running `dsh` |
-| **Relay** | a content-blind switchboard | the public internet — ours, or yours |
+| **Relay** | a content-blind switchboard | the public internet — ours (free, nothing to set up), or yours |
 
 ```
  iPhone                  internet                   your Mac
@@ -267,10 +276,23 @@ happy to parse and no amount of talking to myself would have found.
 
 ### Running your own relay
 
-`bridle --relay wss://your.host` is the whole client side. `relay/` is a single
-Node process with no database and no configuration file; `relay-worker/` is the
-same switchboard on Cloudflare Workers, which is what the public one runs on.
-`docs/deployment.md` has the DNS and TLS details.
+You do not need to: the app and Bridle use ours by default, and it cannot read
+what it carries. If you would rather not trust even that much:
+
+- **Run it.** `relay/` is a single Node process with no database and no
+  configuration file; `deploy/install-relay.sh` puts it on a Linux host as a
+  systemd service. `relay-worker/` is the same switchboard on Cloudflare
+  Workers, which is what the public one runs on. Neither terminates TLS; put
+  it behind Caddy, nginx or a tunnel.
+- **Point Bridle at it.** `bridle --relay wss://your.host` is the whole client
+  side. The pairing QR code carries the relay's address, so the app follows.
+- **Pair by scanning.** A typed code (`bridle pair --code`) is looked up on our
+  relay, so with your own, scan the QR code instead.
+- **No lock-screen push.** Apple only delivers pushes signed with the app
+  developer's key, which a self-hosted relay does not have. Everything else
+  works; you just are not woken when dsh stops to ask.
+
+`docs/deployment.md` (in Chinese) has the DNS, TLS and Worker details.
 
 ## Documentation
 

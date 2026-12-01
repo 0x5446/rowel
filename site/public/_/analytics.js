@@ -56,9 +56,13 @@
     // These links mostly leave the site, and an event left in the batch queue
     // goes with the page — so they are sent at once, by beacon.
     var now = { send_instantly: true, transport: 'sendBeacon' }
-    // TestFlight is the store this app is on today; "Get the app" leads there.
-    if (/testflight\.apple\.com\/join/.test(href) || /^\/?#get$/.test(href)) {
-      ph.capture('download_click', { placement: placement(a) }, now)
+    // The App Store is where most people get it; TestFlight carries the next
+    // build; "#get" is the section offering both.
+    var store = /apps\.apple\.com\/app\/id6807263060/.test(href) ? 'app_store'
+      : /testflight\.apple\.com\/join/.test(href) ? 'testflight'
+      : /^\/?#get$/.test(href) ? 'get' : null
+    if (store) {
+      ph.capture('download_click', { placement: placement(a), store: store }, now)
     } else if (/github\.com\/0x5446\/rowel/.test(href)) {
       ph.capture('github_click', { placement: placement(a) }, now)
     }
