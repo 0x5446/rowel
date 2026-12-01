@@ -79,7 +79,7 @@ export interface Health {
 export interface DayCount {
   /** `YYYY-MM-DD`, UTC. */
   day: string
-  /** Distinct machines whose Bridle registered that day. */
+  /** Distinct machines whose Bridle was online that day. */
   machines: number
   /** Distinct machines a phone attached to that day. */
   used: number
@@ -356,6 +356,7 @@ export class Exchange extends DurableObject<Env> {
       await this.setSlots(key.slice(2), kept)
     }
     const orphans = await this.sweepMachines()
+    await this.markOnline()
     await this.fold()
     // Re-armed while anything is held, so the next sweep happens whether or
     // not another offer is ever made.
@@ -401,6 +402,18 @@ export class Exchange extends DurableObject<Env> {
    */
   private async mark(kind: 'seen' | 'used', deviceId: string): Promise<void> {
     await this.ctx.storage.put(`${kind}:${dayOf(Date.now())}:${deviceId}`, 1)
+  }
+
+  /**
+   * Mark every machine still online, and every one with a phone on it, for
+   * today. A Bridle registers once and may then stay connected for days;
+   * without this it would count only on the day it connected.
+   */
+  private async markOnline(): Promise<void> {
+    for (const [key, row] of await this.ctx.storage.list<MachineRow>({ prefix: 'm:' })) {
+      await this.mark('seen', key.slice(2))
+      if (row.circuits > 0) await this.mark('used', key.slice(2))
+    }
   }
 
   /** Count the marks, per day. @returns the days that still have marks. */
