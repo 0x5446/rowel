@@ -381,7 +381,7 @@ print(sum(1 for s in items
 
 take() {
   local udid
-  udid=$(xcrun simctl list devices available | grep -m1 "$device (" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+  udid=$(xcrun simctl list devices available | { grep -m1 "$device (" || true; } | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
   [ -n "$udid" ] || fail "no simulator called '$device'."
   xcrun simctl boot "$udid" 2>/dev/null || true
   open -a Simulator

@@ -162,7 +162,7 @@ PY
 
 record() {
   local udid
-  udid=$(xcrun simctl list devices available | grep -m1 "$device (" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+  udid=$(xcrun simctl list devices available | { grep -m1 "$device (" || true; } | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
   [ -n "$udid" ] || fail "no simulator called '$device'."
   # The walkthrough is a first launch, so it starts from a cold device: a
   # system alert left over from an earlier take (an unanswered "Open in
@@ -177,7 +177,7 @@ record() {
   xcodegen generate --spec project.yml >/dev/null
   # A test runner left over from before the rename sits on the home screen and
   # ends up in the shot.
-  xcrun simctl uninstall "$udid" ai.novabox.reins.uitests.xctrunner 2>/dev/null || true
+  xcrun simctl uninstall "$udid" ai.novabox.rowel.uitests.xctrunner 2>/dev/null || true
   # A first launch is recorded as one: no notification permission already
   # granted, nothing remembered from the last take.
   [ "$test" = ReviewTour ] && { xcrun simctl uninstall "$udid" ai.novabox.rowel 2>/dev/null || true; }
