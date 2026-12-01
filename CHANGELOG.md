@@ -7,6 +7,15 @@ Versions are the tags `install.sh` can install. `ROWEL_REF` in that script names
 the one it installs by default, so a release here and a change to that line are
 the same decision.
 
+## 0.2.2 — 2026-12-01
+
+- **Bridle recognises dsh 0.2.3.** dsh 0.2.3 answers a request without a
+  cookie with an HTML sign-in page instead of the line "dsh web
+  authentication required", and Bridle, which knew dsh by that line, took
+  it for some other service: `bridle status` could not name it, and there
+  was no relay connection and no pairing link. Both pages are recognised
+  now; a plain 401 from anything else is still refused. (#29)
+
 ## 0.2.1 — 2026-10-12
 
 - **`bridle --version` prints the version.** It used to fall through to
