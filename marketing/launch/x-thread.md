@@ -13,7 +13,10 @@ LAN racing (`RelayDirectory`/`LocalNetwork`), photo attach up to 4 images
 
 ---
 
-**1/** *(attach `marketing/video/out/rowel-vertical.mp4` — 23 s, and every
+**1/** *(**re-record before posting**: the 30 Sep cut shows app 1.0, and its
+home-screen shot has a `RowelUITests-Runner` icon next to Rowel. Run
+`ios/demo.sh` on 1.1 and delete the test runner from the simulator first.)*
+*(attach `marketing/video/out/rowel-vertical.mp4` — 23 s, and every
 frame of it is a recording of the real app answering a real permission
 request, produced by `ios/demo.sh`)*
 
@@ -35,7 +38,7 @@ Rowel puts that approval on your iPhone — end-to-end encrypted to your own Mac
 **2/**
 
 ```
-The ask reaches your lock screen, but the push carries no content. The alert text is a hardcoded constant in the relay's source. Your phone wakes, opens its own encrypted tunnel to your Mac, fetches what actually happened, and writes the real notification locally.
+The ask reaches your lock screen, but the push carries no content: one fixed sentence from the relay's source, plus your Mac's name. Tap it and the phone opens its own encrypted tunnel to your Mac and shows what the agent is actually asking.
 ```
 
 **3/**
@@ -51,13 +54,13 @@ The photo rides the same sealed channel as everything else. It reaches the agent
 ```
 "The relay can't read your traffic" is a claim about structure, not conduct.
 
-Noise IK, X25519, ChaCha20-Poly1305. Keys exist only on your phone and your Mac. And there's an e2e test literally named "the relay only ever sees ciphertext" — if it goes red, the build is broken.
+Noise IK, X25519, ChaCha20-Poly1305. Keys live only on your phone and your Mac. A test taps the relay and fails if a method name, session id or chat title ever shows up in what it carries.
 ```
 
 **5/**
 
 ```
-On the same Wi-Fi, the phone talks to your Mac directly — the relay never sees a packet. Elsewhere, both paths race and the fastest wins.
+On the same Wi-Fi, the phone talks to your Mac directly and the relay never carries the session. Elsewhere, both paths race and the fastest wins.
 
 Through that one tunnel: streaming replies with reasoning, tool cards, approvals, forks, full-text search, model switching.
 ```
@@ -65,20 +68,21 @@ Through that one tunnel: streaming replies with reasoning, tool cards, approvals
 **6/** *(the honesty tweet — historically the most-shared one in dev threads)*
 
 ```
-The edges, stated plainly: iPhone only. Works with DeepSeek Harness (dsh) only, for now. And a paired phone has the same authority over that Mac as your own terminal — `bridle revoke` on the Mac is what takes it back. Know that before you pair.
+The edges, stated plainly: iPhone only. DeepSeek Harness (dsh) 0.2+ only, for now. And a paired phone has the same authority over that Mac as your own terminal — `bridle revoke` on the Mac is what takes it back. Know that before you pair.
 ```
 
 **7/**
 
 ```
-Free. MIT. No accounts — pairing is a QR code your terminal prints. Don't trust our relay? Run your own; it's one Cloudflare Worker.
+Free on the App Store. MIT, all of it. No accounts — pairing is a QR code your terminal prints. Don't trust our relay? Run your own: one Node process. (You give up lock-screen push; Apple only takes ours.)
 
-github.com/0x5446/rowel
+rowel.novabox.ai
 ```
 
-*(App Store review is pending at time of writing. If it has not cleared,
-reply to this tweet with the TestFlight link — `testflight.apple.com/join/HHCQBu38`
-— rather than putting a second link in the tweet itself.)*
+*(Then reply to tweet 7 with the two direct links, one reply each:
+`https://apps.apple.com/app/id6807263060?ct=x-launch` and
+`https://github.com/0x5446/rowel`. The `ct` value shows up under Campaigns in
+App Store Connect, so X downloads can be told apart.)*
 
 ---
 
@@ -92,8 +96,6 @@ reply to this tweet with the TestFlight link — `testflight.apple.com/join/HHCQ
 - The other two shapes are rendered at the same time:
   `rowel-square.mp4` for feeds that crop, `rowel-wide.mp4` for YouTube and the
   site. Posting only 16:9 gives up the feed everywhere that is not YouTube.
-- If the App Store link is live at posting time, reply once more with it;
-  don't put two links in tweet 7.
 - Do not schedule this the same hour as the Show HN — one channel at a time,
   X first or HN first per `GTM.md` §3.7 sequencing.
 - Word to avoid on this platform for this product: "control your coding
