@@ -414,7 +414,7 @@ npx wrangler secret put ROWEL_APNS_TOPIC --config relay-worker/wrangler.jsonc  #
 
 ### 每日用量（`/v1/stats`）
 
-Worker 按 UTC 日数两件事：当天注册过的机器数（`machines`）和当天有手机连上的机器数（`used`）。当天用 `seen:<日>:<deviceId>` / `used:<日>:<deviceId>` 标记，过了那天的下一次清扫（≤10 分钟）折成 `day:<日>` 两个数字并删掉标记。看不了留存：那要跨天保留 id，隐私页承诺不留。
+Worker 按 UTC 日数两件事：当天在线过的机器数（`machines`）和当天有手机连上的机器数（`used`）。注册和手机连上时各记一次，每次清扫（10 分钟）再给仍在线的机器补记，所以连续在线几天的 Bridle 每天都算。当天用 `seen:<日>:<deviceId>` / `used:<日>:<deviceId>` 标记，过了那天的下一次清扫（≤10 分钟）折成 `day:<日>` 两个数字并删掉标记。看不了留存：那要跨天保留 id，隐私页承诺不留。
 
 ```sh
 openssl rand -base64 32 | npx wrangler secret put ROWEL_STATS_TOKEN --config relay-worker/wrangler.jsonc

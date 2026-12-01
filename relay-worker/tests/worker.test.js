@@ -133,6 +133,18 @@ test('daily use is counted for whoever holds the stats token, and nobody else', 
   const after = (await stats('Bearer test-stats-token')).body
   assert.equal(after.days.find(d => d.day === today).machines, before.machines + 1, 'counted per machine, not per connection')
   assert.ok(!JSON.stringify(after).includes(stack.state.deviceId), 'the answer holds counts, never a device id')
+
+  // Leave no row behind: the census test after this one takes the machine
+  // count as its baseline, and a row whose close has not landed yet would be
+  // swept out from under it.
+  phone.close()
+  await stack.stop()
+  const gone = Date.now() + TIMEOUT_MS
+  const machine = new URL(`/v1/machine/${encodeURIComponent(stack.state.deviceId)}`, HTTP_BASE)
+  while ((await (await fetch(machine)).json()).online) {
+    assert.ok(Date.now() < gone, 'the machine went offline')
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
 })
 
 test('one machine cannot fill the code space', { skip, timeout: TIMEOUT_MS }, async (t) => {
