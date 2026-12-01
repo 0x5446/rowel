@@ -412,6 +412,17 @@ npx wrangler secret put ROWEL_APNS_TOPIC --config relay-worker/wrangler.jsonc  #
 
 **用 alert 不用 silent。** `content-available` 是更诱人的设计（醒来、取、发真实文案），但 iOS 把静默推送当可丢弃的：限流、低电量模式下丢、app 被划掉后干脆不送。"能删掉这个吗"不能等系统心情好了再送。
 
+### 每日用量（`/v1/stats`）
+
+Worker 按 UTC 日数两件事：当天注册过的机器数（`machines`）和当天有手机连上的机器数（`used`）。当天用 `seen:<日>:<deviceId>` / `used:<日>:<deviceId>` 标记，过了那天的下一次清扫（≤10 分钟）折成 `day:<日>` 两个数字并删掉标记。看不了留存：那要跨天保留 id，隐私页承诺不留。
+
+```sh
+openssl rand -base64 32 | npx wrangler secret put ROWEL_STATS_TOKEN --config relay-worker/wrangler.jsonc
+curl -s -H "authorization: Bearer $TOKEN" https://rowel-relay.novabox.ai/v1/stats
+```
+
+没配 token 时这个路由回 404。只有 Worker 有；Node relay 不做。
+
 ### 提审时会被问到的
 
 - **相机权限**：扫配对二维码。`INFOPLIST_KEY_NSCameraUsageDescription` 里已经写清了用途。

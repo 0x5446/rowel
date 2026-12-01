@@ -28,6 +28,12 @@ export interface Env {
   ROWEL_APNS_TEAM_ID?: string
   /** The app's bundle id, which APNs calls the topic. */
   ROWEL_APNS_TOPIC?: string
+  /**
+   * Bearer token for `GET /v1/stats`. A secret. Unset and the route is a 404:
+   * how many people use this relay is the operator's business, not the
+   * internet's.
+   */
+  ROWEL_STATS_TOKEN?: string
 }
 
 /** The name of the one Exchange. There is exactly one, and this is why. */

@@ -11,7 +11,7 @@
  *
  * Skipped unless ROWEL_WORKER_URL is set, because it needs a Worker somewhere:
  *
- *   npx wrangler dev --config relay-worker/wrangler.jsonc --var ROWEL_SWEEP_INTERVAL_MS:2000
+ *   npx wrangler dev --config relay-worker/wrangler.jsonc --var ROWEL_SWEEP_INTERVAL_MS:2000 --var ROWEL_STATS_TOKEN:test-stats-token
  *   ROWEL_WORKER_URL=ws://127.0.0.1:8787 node --test relay-worker/tests/worker.test.js
  *
  * The sweep interval is not optional. Two tests need a sweep to happen inside
@@ -103,6 +103,36 @@ test('a short code buys the bundle exactly once', { skip, timeout: TIMEOUT_MS },
   t.after(() => { phone.close() })
   const ready = await phone.connect()
   assert.equal(ready.machine, 'Worker Short Code')
+})
+
+test('daily use is counted for whoever holds the stats token, and nobody else', { skip, timeout: TIMEOUT_MS }, async (t) => {
+  // Needs `--var ROWEL_STATS_TOKEN:test-stats-token` on the wrangler dev line.
+  const stats = async (authorization) => {
+    const response = await fetch(new URL('/v1/stats', HTTP_BASE), authorization === undefined ? {} : { headers: { authorization } })
+    return { status: response.status, body: await response.json() }
+  }
+  assert.equal((await stats()).status, 401)
+  assert.equal((await stats('Bearer wrong')).status, 401)
+
+  const today = new Date().toISOString().slice(0, 10)
+  const before = (await stats('Bearer test-stats-token')).body.days.find(d => d.day === today) ?? { machines: 0, used: 0 }
+  const stack = await bridle(t, 'Worker Stats')
+  const seen = (await stats('Bearer test-stats-token')).body.days.find(d => d.day === today)
+  assert.equal(seen.machines, before.machines + 1, 'a new machine registering is counted once')
+  assert.equal(seen.used, before.used, 'a machine nobody attached to is not "used"')
+
+  const phone = new RowelPhone({ bundle: stack.invite().bundle, prefer: 'relay', name: 'Stats' })
+  t.after(() => { phone.close() })
+  await phone.connect()
+  // The attach is mirrored to the census after the phone is through, so poll.
+  const deadline = Date.now() + TIMEOUT_MS
+  while ((await stats('Bearer test-stats-token')).body.days.find(d => d.day === today).used !== before.used + 1) {
+    assert.ok(Date.now() < deadline, 'a phone attaching marks the machine used')
+    await new Promise(resolve => setTimeout(resolve, 100))
+  }
+  const after = (await stats('Bearer test-stats-token')).body
+  assert.equal(after.days.find(d => d.day === today).machines, before.machines + 1, 'counted per machine, not per connection')
+  assert.ok(!JSON.stringify(after).includes(stack.state.deviceId), 'the answer holds counts, never a device id')
 })
 
 test('one machine cannot fill the code space', { skip, timeout: TIMEOUT_MS }, async (t) => {

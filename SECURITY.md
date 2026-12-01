@@ -175,6 +175,10 @@ and the code's token) until a phone claims it or it lapses. While a Mac is
 online the hosted relay keeps a row about it (device id, name, version, connect
 time) in Cloudflare's SQLite-backed storage, deleted when it disconnects;
 Cloudflare can restore that storage for 30 days, and nothing in the relay does.
+It also marks, per UTC day, which device ids registered and which had a phone
+attach; within ten minutes of the day ending the marks are folded into two
+counts (`relay-worker/src/exchange.ts`, `fold`) and deleted. Only the daily
+counts are kept, readable with the operator's token at `/v1/stats`.
 Its code prints a line naming the device id when a machine re-registers over a
 live connection, and a line when a push fails; logs are not kept. If you push, it also learns the association between an Apple
 device token and a machine, and it holds an APNs signing key — a relay that can

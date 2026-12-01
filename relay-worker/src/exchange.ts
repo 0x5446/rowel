@@ -75,8 +75,28 @@ export interface Health {
   uptimeSeconds: number
 }
 
+/** One UTC day of use, as plain counts. */
+export interface DayCount {
+  /** `YYYY-MM-DD`, UTC. */
+  day: string
+  /** Distinct machines whose Bridle registered that day. */
+  machines: number
+  /** Distinct machines a phone attached to that day. */
+  used: number
+}
+
+/** What `GET /v1/stats` answers. */
+export interface Stats {
+  days: DayCount[]
+}
+
 /** What `GET /v1/machine/:deviceId` answers. */
 export type MachineDescription = { online: false } | { online: true; name: string; version: string }
+
+/** @param ms - epoch milliseconds. @returns the UTC day, `YYYY-MM-DD`. */
+function dayOf(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10)
+}
 
 /** The directory, the census, the ceilings, and the rate limits. */
 export class Exchange extends DurableObject<Env> {
@@ -133,6 +153,23 @@ export class Exchange extends DurableObject<Env> {
   }
 
   /**
+   * Daily use, oldest first.
+   *
+   * Counts, not people. A day still in progress, and a past day the alarm has
+   * not folded yet, are counted from their marks; a folded day is a stored
+   * number whose marks are gone. There is no way to follow one machine from
+   * day to day here, and that is the point — retention would need an id kept
+   * across days, which this relay promises not to keep (SECURITY.md).
+   * @returns one entry per day anything was seen.
+   */
+  async stats(): Promise<Stats> {
+    const days = new Map<string, DayCount>()
+    for (const [key, count] of await this.ctx.storage.list<DayCount>({ prefix: 'day:' })) days.set(key.slice(4), count)
+    for (const [day, count] of await this.unfolded()) days.set(day, count)
+    return { days: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)) }
+  }
+
+  /**
    * Is that machine online, and what is it called.
    * @param deviceId - the machine's device id.
    * @returns its display name and version, or that it is offline.
@@ -178,6 +215,7 @@ export class Exchange extends DurableObject<Env> {
       console.warn(`rowel-relay: ${deviceId} re-registered from a new connection after ${String(Date.now() - existing.since)}ms; displacing the old one`)
     }
     await this.ctx.storage.put(`m:${deviceId}`, { switchboard, name, version, since: Date.now(), circuits: 0 } satisfies MachineRow)
+    await this.mark('seen', deviceId)
     return { ok: true }
   }
 
@@ -229,6 +267,7 @@ export class Exchange extends DurableObject<Env> {
     if (machine === undefined || machine.switchboard !== switchboard) return
     const next = Math.max(0, machine.circuits + delta)
     await this.ctx.storage.put(`m:${deviceId}`, { ...machine, circuits: next } satisfies MachineRow)
+    if (delta > 0) await this.mark('used', deviceId)
   }
 
   /**
@@ -317,10 +356,14 @@ export class Exchange extends DurableObject<Env> {
       await this.setSlots(key.slice(2), kept)
     }
     const orphans = await this.sweepMachines()
+    await this.fold()
     // Re-armed while anything is held, so the next sweep happens whether or
     // not another offer is ever made.
     const rows = await this.ctx.storage.list({ prefix: 'm:' })
-    if (rows.size > 0) next = Math.min(next, now + this.sweepInterval)
+    // Today's marks too: a relay that goes quiet must still fold them
+    // tomorrow, not whenever it next wakes.
+    const marked = (await this.ctx.storage.list({ prefix: 'seen:', limit: 1 })).size > 0
+    if (rows.size > 0 || marked) next = Math.min(next, now + this.sweepInterval)
     if (next !== Infinity) await this.ctx.storage.setAlarm(next)
   }
 
@@ -345,6 +388,51 @@ export class Exchange extends DurableObject<Env> {
       dropped += 1
     }
     return dropped
+  }
+
+  /**
+   * Note that a machine was seen, or used, today.
+   *
+   * One key per machine per day, written the same however often it happens,
+   * so there is no tally to race (see {@link counts}) — the count is the
+   * number of keys.
+   * @param kind - `seen` when its Bridle registers, `used` when a phone attaches.
+   * @param deviceId - the machine.
+   */
+  private async mark(kind: 'seen' | 'used', deviceId: string): Promise<void> {
+    await this.ctx.storage.put(`${kind}:${dayOf(Date.now())}:${deviceId}`, 1)
+  }
+
+  /** Count the marks, per day. @returns the days that still have marks. */
+  private async unfolded(): Promise<Map<string, DayCount>> {
+    const days = new Map<string, DayCount>()
+    for (const kind of ['seen', 'used'] as const) {
+      for (const key of (await this.ctx.storage.list({ prefix: `${kind}:` })).keys()) {
+        const day = key.slice(kind.length + 1, kind.length + 11)
+        const count = days.get(day) ?? { day, machines: 0, used: 0 }
+        if (kind === 'seen') count.machines += 1
+        else count.used += 1
+        days.set(day, count)
+      }
+    }
+    return days
+  }
+
+  /**
+   * Turn every finished day's marks into two numbers, and delete the marks.
+   * After this nothing ties a device id to a day.
+   */
+  private async fold(): Promise<void> {
+    const today = dayOf(Date.now())
+    for (const [day, count] of await this.unfolded()) {
+      if (day >= today) continue
+      await this.ctx.storage.put(`day:${day}`, count)
+      for (const kind of ['seen', 'used']) {
+        const marks = [...(await this.ctx.storage.list({ prefix: `${kind}:${day}:` })).keys()]
+        // `delete` takes at most 128 keys at a time.
+        for (let i = 0; i < marks.length; i += 128) await this.ctx.storage.delete(marks.slice(i, i + 128))
+      }
+    }
   }
 
   private live(slots: OfferSlots | undefined, now: number): OfferSlots {
