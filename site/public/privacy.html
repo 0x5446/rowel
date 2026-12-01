@@ -33,7 +33,7 @@
     What each part of Rowel can see, stated precisely enough to be checked
     against the source.
   </p>
-  <p class="updated">Last updated 12 October 2026.</p>
+  <p class="updated">Last updated 1 December 2026.</p>
 </header>
 
 <main class="prose">
@@ -127,6 +127,10 @@
     <td>The pairing bundle above, and a note of which codes that machine has open and when they lapse. Deleted when the code is used or expires.</td>
   </tr>
   <tr>
+    <th>For the rest of the day</th>
+    <td>A note that a machine ID was online today, and another if a phone connected to it. At the end of the UTC day (within ten minutes) the notes become two numbers, how many Macs were online and how many were used from a phone, and the notes are deleted. Those daily totals are kept; they name nobody, and nothing links one day's Macs to another's.</td>
+  </tr>
+  <tr>
     <th>Once</th>
     <td>The time the relay first started. Nothing about you.</td>
   </tr>
@@ -134,7 +138,7 @@
 
 <p>
   Not your messages, not who talked to whom, not a history of how much or
-  when. Cloudflare keeps its own 30-day recovery log for this kind of storage,
+  when for any one Mac. Cloudflare keeps its own 30-day recovery log for this kind of storage,
   which code could use to roll it back to an earlier moment; the relay has no
   code that does, and we do not use it.
 </p>

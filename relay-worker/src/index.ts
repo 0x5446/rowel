@@ -16,6 +16,7 @@
  *
  * Endpoints, unchanged from the Node Relay:
  * - `GET  /healthz`               liveness and coarse counters
+ * - `GET  /v1/stats`              daily use counts, for the operator (bearer token; Worker only)
  * - `GET  /v1/machine/:deviceId`  is that machine online, and what is it called
  * - `POST /v1/pair/offer`         a Bridle parks a short-code pairing bundle
  * - `GET  /v1/pair/claim?code=`   an app collects one, once
@@ -45,6 +46,15 @@ export default {
 
     if (request.method === 'GET' && url.pathname === '/healthz') {
       return json(200, await exchangeOf(env).health())
+    }
+
+    if (request.method === 'GET' && url.pathname === '/v1/stats') {
+      const token = env.ROWEL_STATS_TOKEN
+      if (token === undefined || token === '') return json(404, { error: 'not found' })
+      if (!await sameSecret(request.headers.get('authorization') ?? '', `Bearer ${token}`)) {
+        return json(401, { error: 'unauthorized' })
+      }
+      return json(200, await exchangeOf(env).stats())
     }
 
     if (request.method === 'GET' && url.pathname === '/install') {
@@ -245,6 +255,20 @@ function callerOf(request: Request): string {
  */
 function json(status: number, body: unknown): Response {
   return raw(status, JSON.stringify(body))
+}
+
+/**
+ * Compare a presented secret with the expected one without leaking, through
+ * timing, how much of it matched: both sides are hashed first, so the
+ * comparison is always over 32 bytes.
+ * @param presented - what the caller sent.
+ * @param expected - what it must equal.
+ * @returns whether they are equal.
+ */
+async function sameSecret(presented: string, expected: string): Promise<boolean> {
+  const encoder = new TextEncoder()
+  const [a, b] = await Promise.all([presented, expected].map(s => crypto.subtle.digest('SHA-256', encoder.encode(s))))
+  return crypto.subtle.timingSafeEqual(a!, b!)
 }
 
 /**
