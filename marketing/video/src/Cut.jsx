@@ -13,7 +13,7 @@
 
 import React from 'react'
 import {
-  AbsoluteFill, OffthreadVideo, interpolate, staticFile,
+  AbsoluteFill, Easing, OffthreadVideo, interpolate, staticFile,
   useCurrentFrame, useVideoConfig,
 } from 'remotion'
 import { at, has } from './timeline.js'
@@ -36,9 +36,48 @@ function around(frame, from, to, fade) {
   })
 }
 
+/**
+ * How far the camera has moved in on the focus, 0 to 1.
+ *
+ * Ease in after `from`, hold, ease back out before `to`. A phone in a feed is
+ * a few hundred pixels tall, and at that size the card the whole video is
+ * about is a grey smudge; moving in on it is what lets the command be read.
+ */
+function closeness(frame, from, to, fps) {
+  const move = Math.round(0.6 * fps)
+  return interpolate(frame, [from, from + move, to - move, to], [0, 1, 1, 0], {
+    extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic),
+  })
+}
+
+/**
+ * Where a finger landed: a ring that opens and fades. The recording is driven
+ * by a UI test, so there is no finger in it to see.
+ */
+function Tap({ x, y, start, fps, height }) {
+  const frame = useCurrentFrame()
+  const life = Math.round(0.55 * fps)
+  if (frame < start || frame > start + life) return null
+  const t = (frame - start) / life
+  const size = height * (0.03 + 0.05 * Easing.out(Easing.cubic)(t))
+  return (
+    <div style={{
+      position: 'absolute', left: `${x * 100}%`, top: `${y * 100}%`,
+      width: size, height: size, marginLeft: -size / 2, marginTop: -size / 2,
+      borderRadius: '50%', border: `${height * 0.004}px solid ${ACCENT}`,
+      background: 'rgba(47,107,255,0.18)', opacity: 1 - t, pointerEvents: 'none',
+    }} />
+  )
+}
+
 /** The recording, in a frame that reads as a phone without pretending to be one. */
-function Phone({ height, video }) {
+function Phone({ height, video, focus, timeline, fps }) {
+  const frame = useCurrentFrame()
   const radius = height * 0.055
+  const near = focus === undefined
+    ? 0
+    : closeness(frame, at(timeline, focus.from, fps, focus.fromOffset), at(timeline, focus.to, fps, focus.toOffset), fps)
+  const scale = 1 + (focus === undefined ? 0 : (focus.scale - 1) * near)
   return (
     <div style={{
       height,
@@ -52,10 +91,19 @@ function Phone({ height, video }) {
           rather than asking the player to skip it: the recording's frame rate
           is whatever the simulator felt like, and trimming by frame against an
           unknown rate is how an edit drifts a few frames every take. */}
-      <OffthreadVideo
-        src={staticFile(video)}
-        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-      />
+      <div style={{
+        position: 'relative', width: '100%', height: '100%',
+        transform: `scale(${scale})`,
+        transformOrigin: focus === undefined ? 'center' : `${focus.x * 100}% ${focus.y * 100}%`,
+      }}>
+        <OffthreadVideo
+          src={staticFile(video)}
+          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+        />
+        {focus?.tap !== undefined && has(timeline, focus.tap.beat) && (
+          <Tap x={focus.tap.x} y={focus.tap.y} start={at(timeline, focus.tap.beat, fps, focus.tap.offset)} fps={fps} height={height} />
+        )}
+      </div>
     </div>
   )
 }
@@ -128,8 +176,11 @@ function Endplate({ fps, width, total }) {
  * @param {string} props.video - the trimmed footage under `public/`.
  * @param {boolean} [props.wide] - words beside the phone rather than under it.
  * @param {boolean} [props.endplate] - close on the name and address.
+ * @param {object} [props.focus] - move in on part of the screen between two
+ *   beats: `{ from, fromOffset, to, toOffset, x, y, scale, wideScale, tap }`,
+ *   `x`/`y` as fractions of the screen, `tap` as `{ beat, offset, x, y }`.
  */
-export function Cut({ timeline, lines, video, wide = false, endplate = true }) {
+export function Cut({ timeline, lines, video, wide = false, endplate = true, focus }) {
   const { fps, width, height, durationInFrames } = useVideoConfig()
   // In landscape the phone is taller than the frame on purpose. Fitted whole
   // into 1080 lines it is about 430 pixels wide, and at that size the command
@@ -147,7 +198,13 @@ export function Cut({ timeline, lines, video, wide = false, endplate = true }) {
         padding: wide ? width * 0.04 : width * 0.03,
         overflow: 'hidden',
       }}>
-        <Phone height={phoneHeight} video={video} />
+        <Phone
+          height={phoneHeight}
+          video={video}
+          timeline={timeline}
+          fps={fps}
+          focus={focus === undefined ? undefined : { ...focus, scale: wide ? focus.wideScale : focus.scale }}
+        />
         <div style={{
           width: wide ? '38%' : '100%',
           display: 'flex',
