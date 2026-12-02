@@ -23,5 +23,17 @@
   "devDependencies": {
     "@types/node": "^22.10.2",
     "typescript": "^5.7.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/0x5446/rowel.git",
+    "directory": "protocol"
+  },
+  "homepage": "https://rowel.novabox.ai",
+  "bugs": {
+    "url": "https://github.com/0x5446/rowel/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

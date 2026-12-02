@@ -13,10 +13,12 @@
     }
   },
   "files": [
-    "lib"
+    "lib",
+    "cordis.patch.yml"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "dsh": ">=0.2.0-0"
   },
   "scripts": {
     "build": "tsc -b",
@@ -29,5 +31,28 @@
   "devDependencies": {
     "@types/node": "^22.10.2",
     "typescript": "^5.7.2"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/0x5446/rowel.git",
+    "directory": "dsh-plugin"
+  },
+  "homepage": "https://rowel.novabox.ai",
+  "bugs": {
+    "url": "https://github.com/0x5446/rowel/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "ios",
+    "remote"
+  ]
 }

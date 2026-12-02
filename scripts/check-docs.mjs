@@ -289,7 +289,7 @@ for (const key of projectionKeys('### 5.3 尚未折叠的键', 'prose')) {
     for (const [dep, spec] of Object.entries(deps)) {
       if (!dep.startsWith('@rowel/')) continue
       expect(spec === '*',
-        `${name}/package.json 里 ${dep} 写的是 "${spec}"：仓库里的包不发布，内部依赖一律写 "*"，否则发版时它会留在旧版本上（npm ci 会照它去注册表找一个不存在的版本）`)
+        `${name}/package.json 里 ${dep} 写的是 "${spec}"：内部依赖一律写 "*"：发版改版本号时它会留在旧版本上（npm ci 会照它去注册表找一个不存在的版本）。发到 npm 的包由 scripts/pack-npm.mjs 在打包时钉成同一版本`)
     }
   }
 }
