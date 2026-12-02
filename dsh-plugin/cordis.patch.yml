@@ -1,0 +1,3 @@
+- insert:
+    - id: rowel-bridle
+      name: '@rowel/bridle-plugin'

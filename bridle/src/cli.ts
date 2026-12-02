@@ -774,7 +774,10 @@ function plugin(options: Options): void {
     try {
       statSync(modulePath)
     } catch {
-      say(`the plugin is not built at ${modulePath} — run "npm run build" in the Rowel checkout`)
+      // From npm there is no checkout beside this file: the plugin is its own
+      // package there, and dsh installs it.
+      say(`the plugin is not built at ${modulePath} — run "npm run build" in the Rowel checkout,`)
+      say('or, if this Bridle came from npm, run "dsh plugin add @rowel/bridle-plugin" instead')
       process.exitCode = 1
       return
     }

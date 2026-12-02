@@ -311,6 +311,17 @@ rowel.novabox.ai/install  →  302  https://raw.githubusercontent.com/0x5446/row
 
 指向 `main` 而不是某个 tag，是有意的：这一层是引导脚本，永远取最新；`install.sh` 内部再用 `ROWEL_REF` 把真正 checkout 的源码钉到发布 tag 上。两层分开，改发布版本不用动重定向。发布时 `ROWEL_REF` 和 tag 要一起推（`git push --atomic origin HEAD:main vX.Y.Z`），否则中间那几秒装的人会 clone 一个还不存在的 tag。
 
+**npm 也是发布渠道**（0.2.2 起）。`dsh plugin add @rowel/bridle-plugin` 从 npm 装插件，`npx @rowel/bridle pair` 从 npm 跑 CLI。打完 tag 后：
+
+```sh
+node scripts/pack-npm.mjs        # 校验三个包版本一致、编译、把内部依赖钉成这个版本，打出 .build-tmp/npm/*.tgz
+npm publish .build-tmp/npm/rowel-protocol-X.Y.Z.tgz --access public
+npm publish .build-tmp/npm/rowel-bridle-X.Y.Z.tgz --access public
+npm publish .build-tmp/npm/rowel-bridle-plugin-X.Y.Z.tgz --access public
+```
+
+顺序不能换：后一个依赖前一个的同版本号。仓库里内部依赖始终写 `*`（`check-docs` 会查），钉版本只发生在打包出来的副本里。插件包靠 `package.json` 的 `dsh.bundle` 和 `cordis.patch.yml` 被 dsh 当成一层 bundle 加载，`engines.dsh` 声明兼容的 dsh 版本。
+
 ### 转公开之前必须做完的（仓库已公开，留作记录）
 
 仓库一旦公开，提交历史收不回来。这几条是不可绕过的：

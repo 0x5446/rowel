@@ -79,6 +79,17 @@ what is missing — and dsh 0.2, which it checks for and warns about. Everything
 your PATH (and npm's usual cache). It is 144 lines, over a third of them
 comments, if you would rather read it before running it.
 
+**Or, as a dsh plugin from npm** (needs pnpm, which `dsh plugin` uses):
+
+```sh
+dsh plugin add @rowel/bridle-plugin    # then restart dsh
+npx @rowel/bridle pair
+```
+
+This runs Bridle inside dsh, so the next section's "if dsh is already
+running" is already taken care of. Pick one way: if you used
+`bridle plugin install` before, run `bridle plugin uninstall` first.
+
 ### 2. Pair
 
 ```sh
