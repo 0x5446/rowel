@@ -1,7 +1,7 @@
 {
   "name": "@rowel/relay",
-  "version": "0.2.2",
-  "description": "Rowel Relay \u2014 a content-blind switchboard between phones and the Bridles on people's machines.",
+  "version": "0.2.3",
+  "description": "Rowel Relay — a content-blind switchboard between phones and the Bridles on people's machines.",
   "license": "MIT",
   "type": "module",
   "bin": {
