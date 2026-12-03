@@ -6,6 +6,13 @@
 
 **不加 `Co-Authored-By` 尾行**（`CONTRIBUTING.md`：GitHub 会把共同作者算成贡献者，去掉只能重写历史）。agent 的默认署名规则与此冲突时，以本仓库为准。2026-09-29 就因此重写过一次 main。
 
+## 发版与部署
+
+- 用户能感知的改动，在同一个 PR 里往 CHANGELOG.md 的 `## Unreleased` 下加一条。
+- 发版只用 `gh workflow run release.yml -f version=X.Y.Z`（先加 `-f dry-run=true` 空跑）；不要手改版本号、`install.sh` 的 `ROWEL_REF` 或手动 `npm publish`。
+- 官网和中继由 `deploy.yml` 在合并到 main 后自动部署；不要再本地 `wrangler deploy`，除非流水线坏了。
+- 细节见 `docs/deployment.md`「发版与部署」。
+
 ## 门禁
 
 ```bash

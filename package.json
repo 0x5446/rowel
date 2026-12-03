@@ -16,13 +16,14 @@
     "build": "tsc -b protocol bridle dsh-plugin relay e2e",
     "typecheck": "tsc -b protocol bridle dsh-plugin relay e2e --pretty false",
     "clean": "tsc -b protocol bridle dsh-plugin relay e2e --clean",
-    "test": "npm run build && npm run check:docs && node --test bridle/tests/*.test.js dsh-plugin/tests/*.test.js protocol/tests/*.test.js relay/tests/*.test.js relay-worker/tests/bucket.test.js",
+    "test": "npm run build && npm run check:docs && node --test bridle/tests/*.test.js dsh-plugin/tests/*.test.js protocol/tests/*.test.js relay/tests/*.test.js relay-worker/tests/bucket.test.js scripts/tests/*.test.js",
     "test:e2e": "npm run build && node --test --test-concurrency=1 e2e/tests/*.test.js",
     "test:ios": "cd ios && ./run-tests.sh",
     "vectors": "npm run build && node protocol/scripts/emit-vectors.js",
     "check:docs": "node scripts/check-docs.mjs",
     "conformance": "npm run build && node scripts/conformance.mjs",
-    "conformance:deployed": "npm run build && node scripts/conformance.mjs --deployed"
+    "conformance:deployed": "npm run build && node scripts/conformance.mjs --deployed",
+    "release": "node scripts/release.mjs"
   },
   "devDependencies": {
     "typescript": "^5.7.2"
