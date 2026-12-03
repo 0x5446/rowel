@@ -1,0 +1,120 @@
+# The site and the relay deploy themselves from main.
+#
+# A push to main that touches site/ deploys the site; one that touches
+# relay-worker/ deploys the relay. Each runs the unit tests first (including
+# check-docs, which compares relay-worker's wire format with protocol's) and
+# checks the live result afterwards with the same tests deployed.yml runs
+# daily. `gh workflow run deploy.yml -f target=site|relay|both` deploys by hand.
+#
+# Rolling back a bad relay: `npx wrangler@4.80.0 rollback --config
+# relay-worker/wrangler.jsonc` (or the Cloudflare dashboard), then revert on
+# main so the next deploy does not bring it back.
+#
+# Secrets: CLOUDFLARE_API_TOKEN (scoped to Workers on this account and the
+# novabox.ai zone) and CLOUDFLARE_ACCOUNT_ID. The relay's own secrets (APNs,
+# ROWEL_STATS_TOKEN) live on the Worker and a deploy leaves them as they are.
+
+name: deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'relay-worker/**'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'What to deploy'
+        required: true
+        type: choice
+        options: [site, relay, both]
+
+permissions:
+  contents: read
+
+env:
+  # Pinned: an unpinned `npx wrangler` deploys with whatever was published
+  # this morning.
+  WRANGLER: wrangler@4.80.0
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      site: ${{ steps.pick.outputs.site }}
+      relay: ${{ steps.pick.outputs.relay }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          BEFORE: ${{ github.event.before }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            [ "$TARGET" = site ] || [ "$TARGET" = both ] && echo "site=true" >> "$GITHUB_OUTPUT"
+            [ "$TARGET" = relay ] || [ "$TARGET" = both ] && echo "relay=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A push names the commit main was at before; a new branch or a
+          # force push may not, and then the last commit alone is compared.
+          if git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then range="${BEFORE}..${GITHUB_SHA}"; else range="${GITHUB_SHA}~1..${GITHUB_SHA}"; fi
+          files=$(git diff --name-only "$range")
+          echo "$files"
+          echo "$files" | grep -q '^site/' && echo "site=true" >> "$GITHUB_OUTPUT"
+          echo "$files" | grep -q '^relay-worker/' && echo "relay=true" >> "$GITHUB_OUTPUT"
+          exit 0
+
+  site:
+    needs: changes
+    if: needs.changes.outputs.site == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-site
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx -y "$WRANGLER" deploy --config site/wrangler.jsonc
+      - name: the pages the app links to, live
+        run: node --test e2e/tests/site.test.js
+
+  relay:
+    needs: changes
+    if: needs.changes.outputs.relay == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-relay
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx -y "$WRANGLER" deploy --config relay-worker/wrangler.jsonc
+      - name: the relay that is now serving
+        env:
+          ROWEL_E2E_RELAY_URL: wss://rowel-relay.novabox.ai
+        run: |
+          curl -fsS https://rowel-relay.novabox.ai/healthz
+          node --test --test-concurrency=1 e2e/tests/deployed.test.js

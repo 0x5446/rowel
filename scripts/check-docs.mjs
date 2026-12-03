@@ -294,6 +294,43 @@ for (const key of projectionKeys('### 5.3 尚未折叠的键', 'prose')) {
   }
 }
 
+// --- Release consistency -------------------------------------------------------
+//
+// What `curl … | sh` installs, what npm serves, what the CHANGELOG describes
+// and what the packages say they are must be one version. scripts/release.mjs
+// moves them together; this catches a hand edit that moves only one.
+{
+  const workspaces = ['protocol', 'bridle', 'dsh-plugin', 'relay', 'e2e']
+  const versions = workspaces.map(name => JSON.parse(read(`${name}/package.json`)).version)
+  const version = versions[0]
+  expect(new Set(versions).size === 1,
+    `工作区版本不一致：${workspaces.map((name, i) => `${name} ${versions[i]}`).join('，')}。一起发版的包必须同一版本（用 scripts/release.mjs 改）`)
+
+  const ref = /REF="\$\{ROWEL_REF:-v([^}"]+)\}"/u.exec(read('install.sh'))?.[1]
+  expect(ref === version, `install.sh 默认装 v${String(ref)}，但包是 ${version}：curl | sh 会装到别的版本`)
+
+  const changelog = read('CHANGELOG.md')
+  const headings = changelog.split('\n').filter(line => line.startsWith('## '))
+  expect(headings.some(line => line.startsWith(`## ${version} — `)), `CHANGELOG.md 没有 ${version} 的条目`)
+  const unreleased = headings.findIndex(line => /^## Unreleased\s*$/u.test(line))
+  expect(unreleased <= 0, 'CHANGELOG.md 的 "## Unreleased" 必须是第一个 ## 标题')
+
+  const plugin = JSON.parse(read('dsh-plugin/package.json'))
+  const patch = plugin.dsh?.bundle?.patch
+  expect(typeof patch === 'string' && plugin.files?.includes(patch.replace(/^\.\//u, '')),
+    'dsh-plugin/package.json 的 dsh.bundle.patch 必须存在且列在 files 里，否则 dsh plugin add 装上的包不是一层 bundle')
+  expect(typeof plugin.engines?.dsh === 'string', 'dsh-plugin/package.json 缺 engines.dsh，dsh plugin add 无法判断兼容性')
+  expect(read('dsh-plugin/cordis.patch.yml').includes(`name: '${plugin.name}'`),
+    `dsh-plugin/cordis.patch.yml 插入的包名不是 ${plugin.name}`)
+
+  for (const [file, text] of [['README.md', read('README.md')], ['dsh-plugin/README.md', read('dsh-plugin/README.md')]]) {
+    expect(text.includes(`dsh plugin add ${plugin.name}`), `${file} 没写 dsh plugin add ${plugin.name}`)
+  }
+  for (const file of ['README.md', 'site/public/index.html']) {
+    expect(read(file).includes('curl -fsSL https://rowel.novabox.ai/install | sh'), `${file} 里的安装命令不是 curl -fsSL https://rowel.novabox.ai/install | sh`)
+  }
+}
+
 // --- Report ------------------------------------------------------------------
 
 if (problems.length === 0) {

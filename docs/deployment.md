@@ -311,16 +311,33 @@ rowel.novabox.ai/install  →  302  https://raw.githubusercontent.com/0x5446/row
 
 指向 `main` 而不是某个 tag，是有意的：这一层是引导脚本，永远取最新；`install.sh` 内部再用 `ROWEL_REF` 把真正 checkout 的源码钉到发布 tag 上。两层分开，改发布版本不用动重定向。发布时 `ROWEL_REF` 和 tag 要一起推（`git push --atomic origin HEAD:main vX.Y.Z`），否则中间那几秒装的人会 clone 一个还不存在的 tag。
 
-**npm 也是发布渠道**（0.2.2 起）。`dsh plugin add @rowel/bridle-plugin` 从 npm 装插件，`npx @rowel/bridle pair` 从 npm 跑 CLI。打完 tag 后：
+### 发版（Bridle、npm 包、install.sh）与部署
+
+**发版是一条命令**，由 `.github/workflows/release.yml` 完成（2026-12 起）：
 
 ```sh
-node scripts/pack-npm.mjs        # 校验三个包版本一致、编译、把内部依赖钉成这个版本，打出 .build-tmp/npm/*.tgz
-npm publish .build-tmp/npm/rowel-protocol-X.Y.Z.tgz --access public
-npm publish .build-tmp/npm/rowel-bridle-X.Y.Z.tgz --access public
-npm publish .build-tmp/npm/rowel-bridle-plugin-X.Y.Z.tgz --access public
+gh workflow run release.yml -f version=X.Y.Z -f dry-run=true   # 先空跑：除了推送和发布，全部照做
+gh workflow run release.yml -f version=X.Y.Z                   # 正式发
 ```
 
-顺序不能换：后一个依赖前一个的同版本号。仓库里内部依赖始终写 `*`（`check-docs` 会查），钉版本只发生在打包出来的副本里。插件包靠 `package.json` 的 `dsh.bundle` 和 `cordis.patch.yml` 被 dsh 当成一层 bundle 加载，`engines.dsh` 声明兼容的 dsh 版本。
+前提：这一版的变化已经写在 CHANGELOG.md 的 `## Unreleased` 下（空的会被拒绝）。流程依次是：
+
+1. `scripts/release.mjs` 一次改好 5 个工作区的版本号、锁文件、`install.sh` 的 `ROWEL_REF`，把 `## Unreleased` 改成 `## X.Y.Z — 日期` 并在上面新开一个空的 `## Unreleased`；在改完的树上跑全量 `npm test` 和不依赖 dsh 的 e2e；提交 `Release X.Y.Z`、打 tag，`git push --atomic origin HEAD:main vX.Y.Z` 一起推。
+2. `scripts/pack-npm.mjs` 打出 3 个包（内部依赖在副本里钉成同一版本），按 protocol → bridle → bridle-plugin 的顺序经 **npm trusted publishing**（GitHub OIDC，不存 token，附 provenance）发布。已在 npm 上的版本跳过，失败后可以直接重跑。发完从 npm 装一遍，确认插件能加载、CLI 版本对。
+3. 建 GitHub Release，说明取自 CHANGELOG 该版本的小节，附 3 个 tarball。
+4. 确认官网 `/install` 已默认装新 tag（经 GitHub raw 缓存，最多几分钟）。
+
+本地也能只做第 1 步的改动看效果：`npm run release X.Y.Z`，再 `git diff`。
+
+**trusted publishing 的绑定**：npm 上每个包都信任 `0x5446/rowel` 仓库的 `release.yml`。**改这个文件名就会发不出去**，要同时在 npm 上改信任设置（`npm trust github <包> --repository 0x5446/rowel --file <新文件名>`，需要 owner 的 2FA 确认）。npm 组织 `rowel`，owner `flynntian`。
+
+**仓库里内部依赖始终写 `*`**（`check-docs` 会查），钉版本只发生在打包出来的副本里。插件包靠 `package.json` 的 `dsh.bundle` 和 `cordis.patch.yml` 被 dsh 当成一层 bundle 加载，`engines.dsh` 声明兼容的 dsh 版本。
+
+**部署**：`.github/workflows/deploy.yml` 在 main 上改了 `site/` 就部署官网、改了 `relay-worker/` 就部署中继，先跑单元测试，部署后用 `deployed.yml` 同一套测试查线上。手动部署：`gh workflow run deploy.yml -f target=site|relay|both`。wrangler 固定在 4.80.0。需要仓库 secret `CLOUDFLARE_API_TOKEN`（只给 Workers 和 novabox.ai zone 的权限）和 `CLOUDFLARE_ACCOUNT_ID`。中继出问题回滚：`npx wrangler@4.80.0 rollback --config relay-worker/wrangler.jsonc`，再在 main 上 revert，免得下次部署又带回来。中继自己的 secret（APNs、`ROWEL_STATS_TOKEN`）挂在 Worker 上，部署不会动它们。
+
+**版本一致性**：`check-docs` 在每个 PR 上检查 5 个工作区版本相同、`install.sh` 默认版本等于包版本、CHANGELOG 有这个版本的条目且 `## Unreleased` 在最前、插件包的 bundle 声明完整、README 和官网的安装命令一致。
+
+iOS app 不走这条流水线（`ios/release.sh`、App Store Connect）。
 
 ### 转公开之前必须做完的（仓库已公开，留作记录）
 

@@ -146,6 +146,16 @@ One idea per pull request. Say what you verified and on what — "unit tests pas
 and "I paired a real phone over the relay and approved a tool call" are different
 claims and the second one is worth making explicitly.
 
+## Changelog and releases
+
+A change someone using Rowel would notice gets a bullet under `## Unreleased`
+in CHANGELOG.md, in the same pull request — written for them, not for the
+commit log. Releasing is one command for the maintainer
+(`gh workflow run release.yml -f version=X.Y.Z`): it turns that section into the
+version's heading, moves every version that has to move, tags, publishes to
+npm and writes the GitHub Release. `docs/deployment.md` has the details.
+`check-docs` fails a pull request whose versions disagree.
+
 ## Where things are
 
 ```

@@ -1,0 +1,222 @@
+# A release, end to end, from one command:
+#
+#   gh workflow run release.yml -f version=0.2.3
+#   gh workflow run release.yml -f version=0.2.3 -f dry-run=true   # everything but the pushes
+#
+# Before it, the release's changes are described under `## Unreleased` in
+# CHANGELOG.md on main (the workflow refuses an empty one).
+#
+# What it does, in order, and why it is one workflow: a tag pushed with the
+# workflow's own token starts no other workflow, so a tag-triggered publish
+# would never run. Everything that follows from the tag happens here.
+#
+#   prepare   scripts/release.mjs moves the five package versions, the lockfile,
+#             install.sh's ROWEL_REF and the CHANGELOG heading together; the
+#             full test suite runs on the result; the release commit and the
+#             tag go to main in one atomic push, so `curl … | sh` never names a
+#             tag that does not exist yet.
+#   npm       packs @rowel/protocol, @rowel/bridle and @rowel/bridle-plugin with
+#             internal dependencies pinned (scripts/pack-npm.mjs) and publishes
+#             them through npm trusted publishing: OIDC, no stored token, with
+#             provenance. The trust is configured per package on npm for this
+#             repository and this file's name — renaming the file breaks it.
+#             A version already on npm is skipped, so a failed run can be rerun.
+#             Then it installs what it published, from the registry, and checks
+#             the plugin loads and the CLI reports the version.
+#   release   the GitHub Release, with the CHANGELOG section as its notes and
+#             the three tarballs attached.
+#   verify    the install script the site serves now defaults to the new tag.
+#
+# The iOS app is not released here (ios/release.sh, App Store Connect).
+
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, X.Y.Z'
+        required: true
+        type: string
+      dry-run:
+        description: 'Run everything except the pushes and the publish'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+  DRY_RUN: ${{ inputs.dry-run }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - name: only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::release runs from main, not ${GITHUB_REF}"
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: apply the release to the tree
+        run: node scripts/release.mjs "$VERSION"
+
+      - run: npm ci
+
+      # Builds, check-docs (which now also checks the versions agree), and the
+      # unit tests — on the tree as it will be released, not as it was.
+      - run: npm test
+
+      - name: end to end, the parts that stand alone
+        env:
+          ROWEL_E2E_DSH_URL: http://127.0.0.1:9
+        run: >
+          node --test --test-concurrency=1
+          e2e/tests/approval.test.js
+          e2e/tests/waiting.test.js
+          e2e/tests/wake.test.js
+
+      - name: the release, as a diff
+        run: git --no-pager diff --stat && node scripts/release.mjs --notes "$VERSION"
+
+      - name: commit, tag, push
+        if: env.DRY_RUN != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Release ${VERSION}"
+          git tag -a "v${VERSION}" -m "${VERSION}"
+          git push --atomic origin HEAD:main "v${VERSION}"
+
+  npm:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write   # npm trusted publishing
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.dry-run && 'main' || format('v{0}', inputs.version) }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@^11.5.1 && npm --version
+
+      # A dry run never pushed the release commit, so it makes the same edit
+      # here to pack what a real run would publish.
+      - name: the released tree (dry run)
+        if: env.DRY_RUN == 'true'
+        run: node scripts/release.mjs "$VERSION"
+
+      - run: npm ci
+
+      - run: node scripts/pack-npm.mjs .build-tmp/npm
+
+      - name: publish, in dependency order
+        run: |
+          for pkg in protocol bridle bridle-plugin; do
+            tarball=".build-tmp/npm/rowel-${pkg}-${VERSION}.tgz"
+            test -f "$tarball"
+            if [ "$DRY_RUN" = "true" ]; then
+              npm publish "$tarball" --access public --dry-run
+            elif npm view "@rowel/${pkg}@${VERSION}" version >/dev/null 2>&1; then
+              echo "@rowel/${pkg}@${VERSION} is already on npm; skipping"
+            else
+              npm publish "$tarball" --access public --provenance
+            fi
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-tarballs
+          path: .build-tmp/npm/*.tgz
+          retention-days: 7
+
+      # New packages can take minutes to appear; wait for all three, then use
+      # them the way someone would.
+      - name: install what was published
+        if: env.DRY_RUN != 'true'
+        run: |
+          for _ in $(seq 1 40); do
+            missing=0
+            for pkg in protocol bridle bridle-plugin; do
+              npm view "@rowel/${pkg}@${VERSION}" version >/dev/null 2>&1 || missing=1
+            done
+            [ "$missing" = 0 ] && break
+            sleep 15
+          done
+          [ "$missing" = 0 ] || { echo "::error::not all packages appeared on npm"; exit 1; }
+          dir="$RUNNER_TEMP/installed"
+          npm install --prefix "$dir" --no-audit --no-fund "@rowel/bridle-plugin@${VERSION}"
+          node --input-type=module -e "const m = await import('$dir/node_modules/@rowel/bridle-plugin/lib/index.js'); if (typeof m.apply !== 'function') throw new Error('no apply()')"
+          test "$(node "$dir/node_modules/@rowel/bridle/lib/cli.js" --version)" = "$VERSION"
+
+  release:
+    needs: npm
+    if: ${{ !inputs.dry-run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ inputs.version }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-tarballs
+          path: tarballs
+
+      - name: GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node scripts/release.mjs --notes "$VERSION" > notes.md
+          gh release create "v${VERSION}" tarballs/*.tgz --title "${VERSION}" --notes-file notes.md --verify-tag
+
+  verify:
+    needs: prepare
+    if: ${{ !inputs.dry-run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The site redirects /install to install.sh on main, through GitHub's
+      # raw cache (up to five minutes).
+      - name: the install script now defaults to the new tag
+        run: |
+          for _ in $(seq 1 40); do
+            # shellcheck disable=SC2016 # the ${ROWEL_REF in the pattern is literal text
+            ref=$(curl -fsSL https://rowel.novabox.ai/install | sed -n 's/^REF="${ROWEL_REF:-\(v[^}"]*\)}"$/\1/p')
+            [ "$ref" = "v${VERSION}" ] && { echo "install defaults to $ref"; exit 0; }
+            sleep 15
+          done
+          echo "::error::install still defaults to ${ref}"
+          exit 1
