@@ -83,6 +83,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # Served files too large for git (site/public/review/ is gitignored) live
+      # on the `site-assets` release. A deploy without them deletes them from
+      # the live site — the first CI deploy did exactly that to the App Review
+      # demo video — so a failed download stops the deploy.
+      - name: files the site serves that are not in git
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download site-assets --repo "$GITHUB_REPOSITORY" --pattern 'demo-1.0.mp4' --dir site/public/review --clobber
       - name: deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
