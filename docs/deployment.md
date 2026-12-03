@@ -333,7 +333,7 @@ gh workflow run release.yml -f version=X.Y.Z                   # 正式发
 
 **仓库里内部依赖始终写 `*`**（`check-docs` 会查），钉版本只发生在打包出来的副本里。插件包靠 `package.json` 的 `dsh.bundle` 和 `cordis.patch.yml` 被 dsh 当成一层 bundle 加载，`engines.dsh` 声明兼容的 dsh 版本。
 
-**部署**：`.github/workflows/deploy.yml` 在 main 上改了 `site/` 就部署官网、改了 `relay-worker/` 就部署中继，先跑单元测试，部署后用 `deployed.yml` 同一套测试查线上。手动部署：`gh workflow run deploy.yml -f target=site|relay|both`。wrangler 固定在 4.80.0。需要仓库 secret `CLOUDFLARE_API_TOKEN`（只给 Workers 和 novabox.ai zone 的权限）和 `CLOUDFLARE_ACCOUNT_ID`。中继出问题回滚：`npx wrangler@4.80.0 rollback --config relay-worker/wrangler.jsonc`，再在 main 上 revert，免得下次部署又带回来。中继自己的 secret（APNs、`ROWEL_STATS_TOKEN`）挂在 Worker 上，部署不会动它们。
+**部署**：`.github/workflows/deploy.yml` 在 main 上改了 `site/` 就部署官网、改了 `relay-worker/` 就部署中继，先跑单元测试，部署后用 `deployed.yml` 同一套测试查线上。手动部署：`gh workflow run deploy.yml -f target=site|relay|both`。wrangler 固定在 4.80.0。需要仓库 secret `CLOUDFLARE_API_TOKEN`（只给 Workers 和 novabox.ai zone 的权限）和 `CLOUDFLARE_ACCOUNT_ID`。中继出问题回滚：`npx wrangler@4.80.0 rollback --config relay-worker/wrangler.jsonc`，再在 main 上 revert，免得下次部署又带回来。中继自己的 secret（APNs、`ROWEL_STATS_TOKEN`）挂在 Worker 上，部署不会动它们。官网里不进 git 的大文件（`site/public/review/demo-1.0.mp4`，App 审核演示视频）放在 GitHub Release `site-assets` 上，部署前下载；要换文件就 `gh release upload site-assets <文件> --clobber`。缺了它的部署会把线上那份删掉，所以下载失败时部署直接停下。
 
 **版本一致性**：`check-docs` 在每个 PR 上检查 5 个工作区版本相同、`install.sh` 默认版本等于包版本、CHANGELOG 有这个版本的条目且 `## Unreleased` 在最前、插件包的 bundle 声明完整、README 和官网的安装命令一致。
 
