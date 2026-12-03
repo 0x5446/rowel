@@ -33,6 +33,7 @@ import {
   MAX_FRAME_BYTES,
   type PairingBundle,
 } from '@rowel/protocol'
+import type { Apns, WakeTarget } from './apns.ts'
 import { OfferStore } from './offers.ts'
 import { RateLimiter } from './rate-limit.ts'
 import { CapacityError, Registry, type Machine } from './registry.ts'
@@ -49,6 +50,9 @@ import { CapacityError, Registry, type Machine } from './registry.ts'
  */
 const MAX_PAYLOAD = MAX_FRAME_BYTES
 
+/** Longest machine name a push will show, as on the Worker. */
+const MAX_WAKE_MACHINE_CHARS = 64
+
 /** How long a Bridle has to complete registration before its socket is dropped. */
 const REGISTER_TIMEOUT_MS = 15_000
 
@@ -61,6 +65,11 @@ export interface RelayServerOptions {
   port?: number
   /** Keep the wakes Bridles ask for in {@link RelayServer.wakes}, for tests to read. */
   recordWakes?: boolean
+  /**
+   * Ring phones through APNs when a Bridle asks. Without it the Relay rings
+   * nobody, which is how a self-hosted relay without the developer's key runs.
+   */
+  apns?: Apns
   /** Bind address. */
   host?: string
   /** Progress reporting. */
@@ -346,6 +355,33 @@ export class RelayServer {
    */
   readonly wakes: Record<string, unknown>[] = []
 
+  /** Each machine's wake allowance, the Worker's numbers: a burst of 5, then 10 a minute. */
+  private readonly wakeLimit = new RateLimiter(5, 10 / 60)
+
+  /**
+   * Ring the phone a Bridle names, and tell that Bridle if Apple says the
+   * device is gone — the only refusal it can act on (relay-worker's
+   * Switchboard.ring, which this mirrors).
+   */
+  private async ring(machine: Machine, apns: Apns, payload: Buffer): Promise<void> {
+    if (!this.wakeLimit.take(`wake:${machine.deviceId}`)) return
+    let target: WakeTarget
+    try {
+      const { token, machine: name } = JSON.parse(payload.toString('utf8')) as Partial<WakeTarget>
+      if (typeof token !== 'string') return
+      target = { token, ...(typeof name === 'string' ? { machine: name.slice(0, MAX_WAKE_MACHINE_CHARS) } : {}) }
+    } catch {
+      return
+    }
+    const outcome = await apns.wake(target)
+    if (outcome.ok) return
+    if (outcome.reason === 'dead') {
+      machine.socket.send(encodeMux(MuxType.Wake, 0, Buffer.from(JSON.stringify({ token: target.token, dead: true }), 'utf8')))
+      return
+    }
+    this.log(`wake failed (${outcome.reason}): ${outcome.detail}`)
+  }
+
   private forwardFromBridle(machine: Machine, bytes: Buffer): void {
     let message
     try {
@@ -356,16 +392,17 @@ export class RelayServer {
       return
     }
     if (message.type === MuxType.Wake) {
-      // This Relay never rings anyone — it exists so the tests have a Relay,
-      // and pushing needs a signing key that belongs to a deployment rather
-      // than to a test. What it does is record the ask, which is the part a
-      // test can check: that the Bridle decided to ring, and whom.
-      if (this.options.recordWakes !== true) return
-      try {
-        this.wakes.push(JSON.parse(message.payload.toString('utf8')) as Record<string, unknown>)
-      } catch {
-        // A malformed wake is the Bridle's problem, not a reason to drop it.
+      // Recorded for the tests, which have no signing key; rung through APNs
+      // when this Relay was given one (a deployment, such as the one in
+      // mainland China); otherwise dropped.
+      if (this.options.recordWakes === true) {
+        try {
+          this.wakes.push(JSON.parse(message.payload.toString('utf8')) as Record<string, unknown>)
+        } catch {
+          // A malformed wake is the Bridle's problem, not a reason to drop it.
+        }
       }
+      if (this.options.apns !== undefined) void this.ring(machine, this.options.apns, message.payload)
       return
     }
     const circuit = machine.circuits.get(message.circuit)

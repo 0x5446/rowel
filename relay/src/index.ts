@@ -7,3 +7,4 @@ export { RelayServer, type RelayServerOptions, type RelayStats } from './server.
 export { CapacityError, Registry, limits, type Circuit, type Machine } from './registry.ts'
 export { OfferStore } from './offers.ts'
 export { RateLimiter } from './rate-limit.ts'
+export { Apns, apnsFromEnv, classify, type ApnsConfig, type ApnsPost, type WakeOutcome, type WakeTarget } from './apns.ts'
