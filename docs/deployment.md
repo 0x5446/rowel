@@ -270,6 +270,9 @@ Relay 看不到明文、看不到你的 dsh 地址、看不到会话内容。它
 | 机器 | 阿里云北京 ECS `ali-bj-01`（39.107.254.206，Ubuntu 26.04），与 Lingome 共用 |
 | 进程 | systemd `rowel-relay`（`deploy/relay.service` + 覆盖 `/etc/systemd/system/rowel-relay.service.d/china.conf`：Node 用 `/opt/node24`，环境读 `/etc/rowel/relay.env`），只听 127.0.0.1:8787 |
 | TLS | Caddy（apt 2.6.2），`/etc/caddy/Caddyfile` 反代到 8787，Let's Encrypt 自动续期；安全组本来就放行 80/443 |
+| maodou.me 首页 | 同一个 Caddyfile 用 `/var/www/maodou/index.html` 服务 `maodou.me`、`www.maodou.me`：只有公司名、Rowel 链接和页脚备案号（链到 beian.miit.gov.cn）。备案要求主体下已备案网站可访问，此前 maodou.me 打不开。是占位页，正式官网替换这个文件即可 |
+| 同机的 Lingome | `lingome.service` 在 :8790，`PUBLIC_URL=https://lingome.maodou.me`，目前没有对外入口。要上线就在 Caddyfile 加 `lingome.maodou.me { reverse_proxy 127.0.0.1:8790 }` 再 `systemctl reload caddy`；Caddy 现在独占 80/443，别另起一个监听它们的进程 |
+| App 备案 | 订单 2032896617402（App 名称 Rowel，iOS，接入 relay.maodou.me）2026-12-03 提交阿里云初审，之后转北京管局 |
 | 推送 | 配了 APNs 密钥（key id 8RJFJBVZXF，`/etc/rowel/apns.p8`，属主 root:rowel 0640），从北京到 APNs 已验证可达 |
 | 每日检查 | `deployed.yml` 对它跑同一套 `deployed.test.js` |
 
