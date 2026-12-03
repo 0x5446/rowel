@@ -13,6 +13,10 @@ heading (`.github/workflows/release.yml`, via `scripts/release.mjs`).
 
 ## Unreleased
 
+- **`bridle plugin install` from an npm install points at `dsh plugin add`.**
+  An npm install has no checkout beside the CLI for that command to find,
+  and it used to say the plugin was not built.
+
 ## 0.2.2 — 2026-12-01
 
 - **Bridle recognises dsh 0.2.3.** dsh 0.2.3 answers a request without a
