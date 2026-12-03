@@ -207,9 +207,10 @@ public final class AppModel {
         Task { await push.refresh() }
     }
 
-    /// Claim a typed short code and pair with what comes back.
-    public func pair(shortCode code: String, relay: String = defaultRelayURL) async throws {
-        let bundle = try await RelayDirectory(base: relay).claim(code: code)
+    /// Claim a typed short code — on whichever relay its Mac parked it — and
+    /// pair with what comes back.
+    public func pair(shortCode code: String) async throws {
+        let bundle = try await RelayDirectory.claimAnywhere(code: code)
         pair(with: bundle)
     }
 

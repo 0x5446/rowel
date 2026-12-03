@@ -21,7 +21,7 @@ import { dshHomeUrl, ensureDsh, probeDsh } from './dsh/discovery.ts'
 import { cookieFor } from './dsh/credentials.ts'
 import { describeIdentity, identifyDsh, speaksCurrentApi } from './dsh/identify.ts'
 import { dshHome, installPlugin, uninstallPlugin, PLUGIN_ID } from './dsh/plugin-entry.ts'
-import { approveClaimant, loadState, overrideState, reloadState, rowelHome, revokePeer, saveState, signingKeys, staticKeys, updateState, withdrawOffer } from './identity.ts'
+import { CHINA_RELAY_URL, DEFAULT_RELAY_URL, approveClaimant, loadState, overrideState, reloadState, rowelHome, revokePeer, saveState, signingKeys, staticKeys, updateState, withdrawOffer } from './identity.ts'
 import { deviceIdFor } from '@rowel/protocol'
 import { BackupError, describeBackup, exportIdentity, importIdentity } from './backup.ts'
 import { createInvitation, publishInvitation, toHttpUrl, type Invitation } from './pair.ts'
@@ -87,6 +87,9 @@ async function main(argv: string[]): Promise<void> {
       return
     case 'restore':
       await restore(options)
+      return
+    case 'relay':
+      relay(options)
       return
     case 'doctor':
       await doctor()
@@ -704,6 +707,55 @@ async function status(): Promise<void> {
   printDevices(state)
 }
 
+/** Names `bridle relay` accepts instead of an address. */
+const NAMED_RELAYS: Record<string, string> = {
+  default: DEFAULT_RELAY_URL,
+  global: DEFAULT_RELAY_URL,
+  cn: CHINA_RELAY_URL,
+  china: CHINA_RELAY_URL,
+}
+
+/**
+ * Show or change the Relay this machine registers at.
+ *
+ * Its own command because the way most people run Bridle — inside dsh — has no
+ * command line to put `--relay` on, and the people who need it (Macs in
+ * mainland China) are the ones least likely to be reading flags.
+ */
+function relay(options: Options): void {
+  const state = loadState()
+  const choice = flagString(options, '_')
+  if (choice === undefined) {
+    say(`relay     ${state.relayUrl}`)
+    say('')
+    say('  bridle relay cn        the relay in mainland China (wss://relay.maodou.me)')
+    say('  bridle relay default   the global relay (wss://rowel-relay.novabox.ai)')
+    say('  bridle relay <wss://…> your own')
+    return
+  }
+  const url = NAMED_RELAYS[choice.toLowerCase()] ?? choice
+  if (!/^wss?:\/\/[^/\s]+/u.test(url)) {
+    say(`"${choice}" is not a relay: use cn, default, or a ws:// or wss:// address`)
+    process.exitCode = 1
+    return
+  }
+  if (url === state.relayUrl) {
+    say(`Already using ${url}.`)
+    return
+  }
+  updateState(state, (disk) => { disk.relayUrl = url })
+  say(`Relay set to ${url}.`)
+  say(competingDaemon() === undefined
+    ? 'It takes effect the next time Bridle starts.'
+    : 'Restart Bridle to use it — or restart dsh, if Bridle runs inside it.')
+  if (state.peers.length > 0) {
+    // A phone keeps the relay address it was paired with; it will look for
+    // this Mac at the old one until it is paired again. On the same Wi-Fi it
+    // still connects directly.
+    say(`Phones paired before (${String(state.peers.length)}) look for this Mac at the old relay: pair them again with "bridle pair".`)
+  }
+}
+
 function devices(): void {
   printDevices(loadState())
 }
@@ -928,6 +980,7 @@ function usage(): void {
   bridle plugin uninstall   take it out of dsh again
   bridle backup <file>      save this machine's identity, encrypted
   bridle restore <file>     put a saved identity back (replaces the current one)
+  bridle relay [cn|default] show or change the relay (cn: the one in mainland China)
   bridle doctor             check this machine's setup
 
 Options for start:

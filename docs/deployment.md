@@ -259,6 +259,32 @@ Relay 看不到明文、看不到你的 dsh 地址、看不到会话内容。它
 
 **后续**：2026-08 Relay 迁到了上表第三行（Cloudflare Workers + Durable Objects），北京 ECS 先降为备用，2026-09-30 下线。境内已经没有我们的机器，上面第 2、3 条风险随之不再适用；第 1 条（中国区 App Store 要备案号）仍然成立。
 
+### 中国大陆 Relay（2026-12-03 上线）
+
+上面第 1 条的解法落地了：**可备案域名 + 境内主体 + 境内服务**三样凑齐。
+
+| 项 | 值 |
+|---|---|
+| 主体 | 北京瞳聆智能科技有限公司，京ICP备2025126012号；网站 maodou.me 为 -2 |
+| 地址 | `wss://relay.maodou.me`（maodou.me 的 `*` 泛解析已指向这台机器） |
+| 机器 | 阿里云北京 ECS `ali-bj-01`（39.107.254.206，Ubuntu 26.04），与 Lingome 共用 |
+| 进程 | systemd `rowel-relay`（`deploy/relay.service` + 覆盖 `/etc/systemd/system/rowel-relay.service.d/china.conf`：Node 用 `/opt/node24`，环境读 `/etc/rowel/relay.env`），只听 127.0.0.1:8787 |
+| TLS | Caddy（apt 2.6.2），`/etc/caddy/Caddyfile` 反代到 8787，Let's Encrypt 自动续期；安全组本来就放行 80/443 |
+| 推送 | 配了 APNs 密钥（key id 8RJFJBVZXF，`/etc/rowel/apns.p8`，属主 root:rowel 0640），从北京到 APNs 已验证可达 |
+| 每日检查 | `deployed.yml` 对它跑同一套 `deployed.test.js` |
+
+**部署/升级**（代码在本机打包上传，依赖走 npmmirror——境内拉 GitHub 和 npm 官方源都不可靠）：
+
+```sh
+git archive --format=tar HEAD | gzip > /tmp/rowel-src.tgz
+scp /tmp/rowel-src.tgz deploy/install-relay.sh ali-bj-01:/tmp/
+ssh ali-bj-01 'sudo env PATH=/opt/node24/bin:$PATH npm_config_registry=https://registry.npmmirror.com ROWEL_TARBALL=/tmp/rowel-src.tgz bash /tmp/install-relay.sh'
+```
+
+**谁用它**：Mac 在中国大陆的人执行 `bridle relay cn`（Bridle 0.2.4 起），机器改到这里注册；扫码配对的链接自带 relay 地址，app 跟着走；手输短码时 app 同时问两个 relay（`RelayDirectory.claimAnywhere`）。默认永远是全球 relay——不按网络位置自动切换，免得境外用户的元数据被悄悄送进境内机器。
+
+**还差的**：App 备案（同主体追加，iOS 要证书 SHA-1，材料在 `~/.rowel/beian/`）→ App Store Connect 中国区加简体中文本地化、名称与备案一致 → 填备案号、开中国区。苹果的 AIGC 提示（生成式 AI 备案/安全评估）是否放行仍未知。
+
 ---
 
 ## 1.6 Node relay 与 Worker 的差异

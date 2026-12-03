@@ -46,6 +46,12 @@ jobs:
           ROWEL_E2E_RELAY_URL: wss://rowel-relay.novabox.ai
         run: node --test --test-concurrency=1 e2e/tests/deployed.test.js
 
+      # The relay in mainland China (docs/deployment.md §1.5), same checks.
+      - name: the mainland China relay
+        env:
+          ROWEL_E2E_RELAY_URL: wss://relay.maodou.me
+        run: node --test --test-concurrency=1 e2e/tests/deployed.test.js
+
       # The four pages the app links to, and the installer redirect. A 404
       # behind the app's Privacy button is also a rejected App Store submission.
       - name: the pages the app links to

@@ -13,6 +13,12 @@ heading (`.github/workflows/release.yml`, via `scripts/release.mjs`).
 
 ## Unreleased
 
+- **A relay in mainland China.** On a Mac in mainland China, `bridle relay cn`
+  moves the machine to `wss://relay.maodou.me`, which runs the same blind
+  switchboard on an ICP-filed host there and sends lock-screen pushes too.
+  `bridle relay default` moves it back; `bridle relay` shows which one is in
+  use. Phones paired before the switch need pairing again.
+
 ## 0.2.3 — 2026-12-03
 
 - **`bridle plugin install` from an npm install points at `dsh plugin add`.**

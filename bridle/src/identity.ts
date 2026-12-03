@@ -112,6 +112,13 @@ export interface BridleState {
 export const DEFAULT_RELAY_URL = 'wss://rowel-relay.novabox.ai'
 
 /**
+ * The Relay in mainland China, for Macs there: an Alibaba Cloud host under
+ * this project's ICP filing (docs/deployment.md §1.5). Same code, same blind
+ * switching, push included. Chosen with `bridle relay cn`, never by default.
+ */
+export const CHINA_RELAY_URL = 'wss://relay.maodou.me'
+
+/**
  * Addresses this project used to ship as the default, and no longer serves.
  *
  * These are deliberately the *old* spellings, including the ones from before
