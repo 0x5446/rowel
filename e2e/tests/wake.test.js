@@ -22,7 +22,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { FakeAgent, RowelPhone, startStack, waitFor } from '../lib/index.js'
-import { RelayServer } from '@rowel/relay'
+import { Apns, RelayServer } from '@rowel/relay'
+import { generateKeyPairSync } from 'node:crypto'
 
 /**
  * An approval, the kind of thing worth waking someone for, asked the way dsh
@@ -265,4 +266,36 @@ test('a question asked while somebody was attached rings once they leave', { tim
   phone.close()
   await waitFor(() => stack.core.attached === 0, 5_000, 'the tunnel to be released')
   await waitFor(() => stack.relay.wakes.length > 0, 10_000, 'the machine to ring once nobody is watching')
+})
+
+test('a relay holding the APNs key rings Apple, and a device Apple calls gone is forgotten', { timeout: 60_000 }, async (t) => {
+  // The mainland China relay is a Node relay with the developer's key; this is
+  // that path end to end, with a fake Apple that says the app was uninstalled.
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+  const asked = []
+  const apns = new Apns(
+    { key: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(), keyId: 'K', teamId: 'T', topic: 'ai.novabox.rowel' },
+    async (host, path) => { asked.push({ host, path }); return { status: 410, body: '{"reason":"Unregistered"}' } },
+  )
+  const relay = new RelayServer({ port: 0, host: '127.0.0.1', apns })
+  const port = await relay.listen()
+  t.after(() => relay.close())
+
+  const agent = new FakeAgent()
+  const stack = await startStack({ agent, machineName: 'Beijing Mac', noDirect: true, relayUrl: `http://127.0.0.1:${String(port)}` })
+  t.after(() => stack.stop())
+  await stack.waitForRelay(20_000)
+  await waitFor(() => agent.eventStreams > 0, 10_000, 'the Bridle to follow $events')
+
+  const phone = new RowelPhone(stack.invite())
+  await phone.connect()
+  phone.wake(TOKEN)
+  await waitFor(() => stack.state.peers[0]?.push !== undefined, 5_000, 'the token to be stored')
+  phone.close()
+  await waitFor(() => stack.core.attached === 0, 5_000, 'the tunnel to be released')
+
+  approval(agent, 's1')
+  await waitFor(() => asked.length > 0, 5_000, 'the relay to ask Apple')
+  assert.equal(asked[0].path, `/3/device/${TOKEN}`)
+  await waitFor(() => stack.state.peers[0]?.push === undefined, 5_000, 'the Bridle to forget a token Apple says is gone')
 })

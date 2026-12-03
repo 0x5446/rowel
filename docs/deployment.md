@@ -265,13 +265,13 @@ Relay 看不到明文、看不到你的 dsh 地址、看不到会话内容。它
 
 线上的 `rowel-relay.novabox.ai` 是 Cloudflare Worker（`relay-worker/`）。`relay/` 里的 Node relay 是本地与 e2e 测试用的 relay、也是自建 relay 的参考实现；它没有公开部署（北京那台备用已于 2026-09-30 下线，见文首）。
 
-**自建时要知道：Node relay 不发推送。**收到 Bridle 的 `Wake` 直接丢弃（只有测试构造时带 `recordWakes` 才记录；默认不留任何 token），从不调 APNs——推送要的签名密钥属于一个部署，不属于测试。所以用它时，手机不在前台时机器停下来提问，**没有人会被叫醒**。配对、隧道、历史这些都照常。
+**推送：配了 APNs 密钥才发。**Node relay 读 `ROWEL_APNS_KEY`（或 `ROWEL_APNS_KEY_FILE`）、`ROWEL_APNS_KEY_ID`、`ROWEL_APNS_TEAM_ID`、`ROWEL_APNS_TOPIC`，四个都给才发推送（`relay/src/apns.ts`，行为与 Worker 的 `apns.ts` 一致：先生产后沙盒、两边都说 `BadDeviceToken` 或 410 才通知 Bridle 删 token、provider token 复用 40 分钟；APNs 只走 HTTP/2，所以用 `node:http2`）。只给一部分进程直接退出。一个都不给就不发——这是**自建者**的情况：推送只认开发者的密钥，自建的 relay 拿不到，手机不在前台时机器停下来提问不会叫醒人；配对、隧道、历史照常。我们自己的中国大陆 relay（`relay.maodou.me`，见 §1.5）配了密钥。
 
 两套实现的行为差异不止推送，改其中一边时要看另一边：
 
 | 项 | Worker | Node |
 |---|---|---|
-| 推送（`Wake` → APNs） | 发，并限速（每台机器每分钟 10 次，突发 5） | 不发 |
+| 推送（`Wake` → APNs） | 发，并限速（每台机器每分钟 10 次，突发 5） | 配了 APNs 密钥才发，同样限速；没配不发 |
 | 限流 | claim / attach / bridle 三个桶按 `kind:ip` 分开 | 三个独立的限流器 |
 | 半开连接清扫 | 靠运行时关闭；Bridle 侧 62.5 秒无应答自断（`protocol.md` `pong`） | 心跳清扫 |
 
