@@ -285,6 +285,21 @@ A failure there is a protocol fork, not a flaky test. It has already caught one:
 Foundation's `JSONEncoder` does not guarantee key order, which both ends were
 happy to parse and no amount of talking to myself would have found.
 
+### In mainland China
+
+There is a second relay, inside mainland China, for Macs there:
+`bridle relay cn` (Bridle 0.2.4 or later; then restart Bridle, or dsh if Bridle runs inside it).
+Installing from npm through a mirror is the most reliable route there:
+
+```sh
+npm config set registry https://registry.npmmirror.com
+dsh plugin add @rowel/bridle-plugin
+npx @rowel/bridle relay cn             # then restart dsh
+npx @rowel/bridle pair
+```
+
+The app is not yet in the mainland China App Store; the relay is ready for when it is.
+
 ### Running your own relay
 
 You do not need to: the app and Bridle use ours by default, and it cannot read

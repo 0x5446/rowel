@@ -23,6 +23,7 @@ export { clearRuntime, competingDaemon, readRuntime, writeRuntime, type RuntimeI
 export { holdsIdentity, listInstances, rememberInstance, type InstanceSummary } from './instances.ts'
 export {
   DEFAULT_DSH_URL,
+  CHINA_RELAY_URL,
   DEFAULT_RELAY_URL,
   approveClaimant,
   findPeer,

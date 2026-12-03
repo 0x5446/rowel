@@ -12,6 +12,14 @@ import Foundation
 /// Where the app looks when the person typed a code instead of scanning.
 public let defaultRelayURL = "wss://rowel-relay.novabox.ai"
 
+/// The relay in mainland China, for Macs there (`bridle relay cn`).
+public let chinaRelayURL = "wss://relay.maodou.me"
+
+/// Every relay this project runs. A typed code was parked on whichever one its
+/// Mac uses, and the app cannot know which, so a claim asks all of them.
+/// (A scanned code needs none of this: the link names its relay.)
+public let knownRelayURLs = [defaultRelayURL, chinaRelayURL]
+
 /// Addresses this project used to ship as the default, and no longer serves.
 ///
 /// The relay moved off `rowel.novabox.ai` so the public site and the
@@ -92,6 +100,48 @@ public struct RelayDirectory: Sendable {
         request.timeoutInterval = 6
         guard let (data, _) = try? await URLSession.shared.data(for: request) else { return nil }
         return (try? JSONValue(data: data))?["online"]?.boolValue
+    }
+
+    /// Claim a typed code on every relay at once and take the one that has it.
+    ///
+    /// Asking all of them is safe: a code exists on one relay only, every
+    /// other one answers 404, and a code is single-use wherever it lives. When
+    /// none has it, the most useful refusal wins — "slow down" over "expired"
+    /// over a relay that could not be reached, because an unreachable relay is
+    /// usually just the one this phone cannot see from where it is.
+    /// - Parameters:
+    ///   - code: what the person typed.
+    ///   - relays: the relays to ask.
+    ///   - claim: one claim against one relay; injectable for tests.
+    public static func claimAnywhere(
+        code: String,
+        relays: [String] = knownRelayURLs,
+        claim: @escaping @Sendable (String, String) async throws -> PairingBundle = { relay, code in
+            try await RelayDirectory(base: relay).claim(code: code)
+        }
+    ) async throws -> PairingBundle {
+        try await withThrowingTaskGroup(of: Result<PairingBundle, Error>.self) { group in
+            for relay in relays {
+                group.addTask {
+                    do { return .success(try await claim(relay, code)) } catch { return .failure(error) }
+                }
+            }
+            var refusals: [Error] = []
+            for try await result in group {
+                switch result {
+                case .success(let bundle):
+                    group.cancelAll()
+                    return bundle
+                case .failure(let error):
+                    refusals.append(error)
+                }
+            }
+            func says(_ text: String) -> Error? {
+                refusals.first { ($0 as? PairingError)?.reason.contains(text) == true }
+            }
+            throw says("Too many attempts") ?? says("expired") ?? refusals.first
+                ?? PairingError(reason: "That code didn’t work.")
+        }
     }
 
     /// The Relay's URL as the app dials WebSockets, rewritten for plain HTTP.
