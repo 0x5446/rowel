@@ -120,11 +120,14 @@ jobs:
         with:
           ref: ${{ inputs.dry-run && 'main' || format('v{0}', inputs.version) }}
 
+      # Do not pass registry-url here: setup-node writes _authToken=${NODE_AUTH_TOKEN}
+      # with a dummy placeholder, so a failed OIDC exchange falls through to a
+      # misleading E404 instead of failing cleanly. npm already defaults to
+      # https://registry.npmjs.org.
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
-          registry-url: 'https://registry.npmjs.org'
 
       # Trusted publishing needs npm 11.5.1 or later.
       - run: npm install -g npm@^11.5.1 && npm --version
@@ -149,7 +152,7 @@ jobs:
             elif npm view "@rowel/${pkg}@${VERSION}" version >/dev/null 2>&1; then
               echo "@rowel/${pkg}@${VERSION} is already on npm; skipping"
             else
-              npm publish "$tarball" --access public --provenance
+              npm publish "$tarball" --access public --provenance --loglevel=verbose
             fi
           done
 
