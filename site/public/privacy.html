@@ -33,7 +33,7 @@
     What each part of Rowel can see, stated precisely enough to be checked
     against the source.
   </p>
-  <p class="updated">Last updated 1 December 2026.</p>
+  <p class="updated">Last updated 7 December 2026.</p>
 </header>
 
 <main class="prose">
@@ -155,12 +155,37 @@
 <h2>Cloudflare</h2>
 
 <p>
-  The relay runs at <code>rowel-relay.novabox.ai</code>, on its own hostname,
+  The default relay runs at <code>rowel-relay.novabox.ai</code>, on its own hostname,
   separate from this site. Cloudflare terminates TLS and runs the code, so it
   can see the same metadata as the relay — IP addresses, timing, volume —
   under <a href="https://www.cloudflare.com/privacypolicy/">its own privacy
   policy</a>. It cannot read your traffic: what it forwards is sealed between
   your phone and your Mac.
+</p>
+
+<h2 id="china-relay">Mainland China relay</h2>
+
+<p>
+  A second relay runs at <code>relay.maodou.me</code> for Macs in mainland China.
+  It is opt-in (<code>bridle relay cn</code>) and is never chosen automatically:
+  if you do not switch your Mac to it, your traffic never touches it.
+</p>
+
+<p>
+  It runs the open-source Node relay (<code>relay/</code>) behind Caddy on an
+  Alibaba Cloud host in Beijing (ICP filing <code>京ICP备2025126012号</code>).
+  The tunnel encryption and fixed-sentence push notifications are identical to
+  the default relay, with two operational differences:
+</p>
+
+<ul>
+  <li><strong>In memory only.</strong> Connected machines, active circuits and pending short codes live only in process memory — there is no database and no daily counter, and everything clears on disconnect or restart.</li>
+  <li><strong>Host logs.</strong> The Node relay writes machine online and offline events (machine name and machine ID), refused connections, and failed push notifications to the host's system log.</li>
+</ul>
+
+<p>
+  Alibaba Cloud can see the same network-level metadata — IP addresses, timing,
+  volume — under its own privacy policy, and cannot decrypt your traffic.
 </p>
 
 <h2>What stays on your devices</h2>
@@ -289,7 +314,8 @@
   Everything above is in the <a href="https://github.com/0x5446/rowel">source</a>.
   The production relay's entire state is in
   <code>relay-worker/src/exchange.ts</code>, <code>pair-code.ts</code> and
-  <code>switchboard.ts</code> (the self-hostable Node relay's is in
+  <code>switchboard.ts</code> (the Node relay used for self-hosting and for
+  <code>relay.maodou.me</code> keeps its state in
   <code>relay/src/registry.ts</code> and <code>offers.ts</code>, plus in-memory
   rate limits per IP). An end-to-end
   test, <em>the relay only ever sees ciphertext</em>
