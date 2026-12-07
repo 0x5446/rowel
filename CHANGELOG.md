@@ -13,6 +13,8 @@ heading (`.github/workflows/release.yml`, via `scripts/release.mjs`).
 
 ## Unreleased
 
+## 0.2.4 — 2026-12-07
+
 - **A relay in mainland China.** On a Mac in mainland China, `bridle relay cn`
   moves the machine to `wss://relay.maodou.me`, which runs the same blind
   switchboard on an ICP-filed host there and sends lock-screen pushes too.
