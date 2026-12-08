@@ -448,6 +448,15 @@ error: exportArchive No signing certificate "iOS Distribution" found
 
 构建号默认取 `git rev-list --count HEAD`——单调递增，不用记上次传到几。
 
+也可以完全不依赖本地 Mac，直接从 GitHub Actions 的 `macos-latest` 跑同一份 `ios/release.sh`（`.github/workflows/ios-release.yml`）：
+
+```sh
+gh workflow run ios-release.yml -f dry-run=true   # 跑单测 + 归档 + 云签名导出，不上传
+gh workflow run ios-release.yml                   # 仅限 main，跑完上传 TestFlight / ASC
+```
+
+需要在仓库 Settings → Secrets and variables → Actions 配好四个 Secrets：`ROWEL_TEAM_ID`、`ASC_KEY_ID`、`ASC_ISSUER_ID`、`ASC_KEY_P8`（`AuthKey_<id>.p8` 原文）。workflow 使用 `fetch-depth: 0` 保证构建号与提交数一致，且不会把签名 `.ipa` 作为公开 artifact 上传。
+
 ### 推送（APNs）
 
 推送要四个值，全都配上才生效，缺一个 Relay 就不叫醒任何人 —— 其余功能不受影响。

@@ -1,0 +1,142 @@
+# Archive, cloud-sign and upload the iOS app to TestFlight / App Store Connect
+# without a local Mac:
+#
+#   gh workflow run ios-release.yml -f dry-run=true
+#   gh workflow run ios-release.yml
+#   gh workflow run ios-release.yml -f build=250
+#
+# Calls ios/release.sh on GitHub's macos-latest runner (free on public
+# repositories) using an App Store Connect Admin API key for both cloud signing
+# and altool validation/upload. Required repository secrets:
+#
+#   ROWEL_TEAM_ID   10-character paid Apple Developer Team ID
+#   ASC_KEY_ID      App Store Connect API key ID (role must be Admin)
+#   ASC_ISSUER_ID   App Store Connect Issuer ID
+#   ASC_KEY_P8      Raw PEM contents of AuthKey_<ASC_KEY_ID>.p8
+#
+# Never upload the signed .ipa as a workflow artifact: this repository is public.
+
+name: ios-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: 'Archive and cloud-sign export without uploading to App Store Connect'
+        required: false
+        type: boolean
+        default: false
+      build:
+        description: 'Override CFBundleVersion (defaults to git rev-list --count HEAD)'
+        required: false
+        type: string
+        default: ''
+      run-tests:
+        description: 'Run ios/run-tests.sh before archiving'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: only from main when uploading
+        if: inputs.dry-run != true && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::ios-release uploads run from main, not ${GITHUB_REF} (pass dry-run=true to test another branch)"
+          exit 1
+
+      - name: check secrets and inputs
+        env:
+          ROWEL_TEAM_ID: ${{ secrets.ROWEL_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          INPUT_BUILD: ${{ inputs.build }}
+        run: |
+          missing=()
+          for name in ROWEL_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do
+            if [ -z "${!name}" ]; then
+              missing+=("$name")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::missing repository secrets: ${missing[*]} (Settings -> Secrets and variables -> Actions)"
+            exit 1
+          fi
+          case "$ASC_KEY_P8" in
+            *"-----BEGIN "*) ;;
+            *)
+              echo "::error::ASC_KEY_P8 must contain the raw PEM text of AuthKey_<ASC_KEY_ID>.p8"
+              exit 1
+              ;;
+          esac
+          if [ -n "$INPUT_BUILD" ] && [[ ! "$INPUT_BUILD" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::build must be a positive integer, got: $INPUT_BUILD"
+            exit 1
+          fi
+
+      # Full history is required because ios/release.sh defaults CFBundleVersion
+      # to `git rev-list --count HEAD`; a shallow checkout would stamp build 1.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: install xcodegen
+        run: |
+          brew install xcodegen
+          xcodebuild -version
+
+      - name: iOS unit tests
+        if: inputs.run-tests
+        run: cd ios && ./run-tests.sh
+
+      - name: upload xcresult on failure
+        if: failure() && inputs.run-tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-release-xcresult
+          path: ios/build/Rowel.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: archive, export, and upload
+        env:
+          ROWEL_TEAM_ID: ${{ secrets.ROWEL_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          INPUT_BUILD: ${{ inputs.build }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          umask 077
+          KEY_PATH="${RUNNER_TEMP}/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s\n' "$ASC_KEY_P8" | tr -d '\r' > "$KEY_PATH"
+          export ASC_KEY_PATH="$KEY_PATH"
+
+          if [ -n "$INPUT_BUILD" ]; then
+            export ROWEL_BUILD="$INPUT_BUILD"
+          fi
+
+          if [ "$DRY_RUN" = "true" ]; then
+            ios/release.sh --no-upload
+          else
+            ios/release.sh
+          fi
+
+      - name: clean up key and build outputs
+        if: always()
+        run: |
+          rm -rf "${RUNNER_TEMP}"/AuthKey_*.p8 \
+            "${TMPDIR:-/tmp}/Rowel.xcarchive" \
+            "${TMPDIR:-/tmp}/RowelExport" \
+            "${TMPDIR:-/tmp}/RowelExportOptions.plist"

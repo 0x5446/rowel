@@ -10,6 +10,7 @@
 
 - 用户能感知的改动，在同一个 PR 里往 CHANGELOG.md 的 `## Unreleased` 下加一条。
 - 发版只用 `gh workflow run release.yml -f version=X.Y.Z`（先加 `-f dry-run=true` 空跑）；不要手改版本号、`install.sh` 的 `ROWEL_REF` 或手动 `npm publish`。
+- iOS 归档上传 TestFlight 可直接走 `gh workflow run ios-release.yml`（先加 `-f dry-run=true` 验归档与云签名导出；需配置 4 个 ASC Secrets，见 `docs/deployment.md`）。
 - 官网和中继由 `deploy.yml` 在合并到 main 后自动部署；不要再本地 `wrangler deploy`，除非流水线坏了。
 - 细节见 `docs/deployment.md`「发版与部署」。
 
