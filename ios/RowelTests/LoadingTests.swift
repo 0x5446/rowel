@@ -582,7 +582,8 @@ final class LoadingTests: XCTestCase {
 
         await transport.answer("session/prompt", .object(["accepted": .bool(true)]))
         await session.send(sessionId: "s1", text: "steer me")
-        let requestId = try XCTUnwrap(await transport.payloads("session/prompt").first?.path("request", "requestId")?.stringValue)
+        let rawRequestId = await transport.payloads("session/prompt").first?.path("request", "requestId")?.stringValue
+        let requestId = try XCTUnwrap(rawRequestId)
         XCTAssertEqual(conversation.queue.count, 1)
         XCTAssertFalse(conversation.isListed(conversation.queue[0]))
 
