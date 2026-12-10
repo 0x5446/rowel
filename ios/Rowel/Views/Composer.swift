@@ -268,12 +268,14 @@ struct QueueStrip: View {
                         }
                         .accessibilityLabel("Send this now")
                     }
-                    Button {
-                        onRemove(item)
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(.tertiary)
+                    if canPromote(item) {
+                        Button {
+                            onRemove(item)
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.tertiary)
+                        }
                     }
                 }
                 .padding(.horizontal, Metrics.gap)

@@ -122,7 +122,12 @@ test('a message queued during a turn shows in inbox, steers into it, and cancel 
   const { phone: device, ready } = await phone()
   const control = device.open('session/control', {})
   const { sessionId, follow } = await conversation(device, ready.host.home)
-  const inbox = () => control.items.filter(item => item.type === 'projection' && item.sessionId === sessionId && item.key === 'inbox').at(-1)?.value
+  const inbox = () => control.items
+    .filter(item => item.type === 'projection' && item.sessionId === sessionId)
+    .flatMap(item => Array.isArray(item.changes)
+      ? item.changes.filter(change => change.key === 'inbox').map(change => change.val ?? change.value)
+      : item.key === 'inbox' ? [item.value] : [])
+    .at(-1)
 
   assert.equal((await say(device, sessionId, 'Use the bash tool to run exactly: sleep 25 — then reply with the word finished.')).ok, true)
   await waitFor(() => eventsOf(follow).some(event => event.type === 'tool/call'), TURN_MS, 'the tool to start')

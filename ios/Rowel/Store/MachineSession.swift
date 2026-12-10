@@ -532,14 +532,39 @@ public final class MachineSession {
                 }
             }
         case "projection":
-            guard let sessionId = item["sessionId"]?.stringValue, let key = item["key"]?.stringValue else { return }
-            let value = item["value"] ?? .null
-            existing(sessionId)?.applyProjection(key: key, value: value, seq: item["seq"]?.intValue ?? 0)
-            if key == "title", let title = value.stringValue {
-                update(sessionId) { $0.title = title }
+            guard let sessionId = item["sessionId"]?.stringValue else { return }
+            let seq = item["seq"]?.intValue ?? 0
+            // dsh 0.2.2+ batches every key one event changed into
+            // `changes: [{ key, val }]`; dsh 0.2.0 sent one flat `{ key, value }`
+            // frame per key. Accept both so live inbox, title, todos and
+            // context projections work across both wire shapes.
+            if let changes = item["changes"]?.arrayValue {
+                for change in changes {
+                    guard let key = change["key"]?.stringValue else { continue }
+                    applyControlProjection(
+                        sessionId: sessionId,
+                        key: key,
+                        value: change["val"] ?? change["value"] ?? .null,
+                        seq: seq
+                    )
+                }
+            } else if let key = item["key"]?.stringValue {
+                applyControlProjection(
+                    sessionId: sessionId,
+                    key: key,
+                    value: item["value"] ?? .null,
+                    seq: seq
+                )
             }
         default:
             break
+        }
+    }
+
+    private func applyControlProjection(sessionId: String, key: String, value: JSONValue, seq: Int) {
+        existing(sessionId)?.applyProjection(key: key, value: value, seq: seq)
+        if key == "title", let title = value.stringValue {
+            update(sessionId) { $0.title = title }
         }
     }
 

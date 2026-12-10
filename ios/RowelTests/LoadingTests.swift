@@ -565,6 +565,121 @@ final class LoadingTests: XCTestCase {
         XCTAssertFalse(held.isListed(held.queue[0]))
     }
 
+    /// dsh 0.2.2+ batches every changed projection for an event into
+    /// `changes: [{ key, val }]`. Without reading that array, live `inbox`
+    /// updates never arrive: queued entries stay unlisted (no steer arrow) and
+    /// never clear when claimed.
+    func testBatchedControlProjectionListsQueuedEntryAndUpdatesTitle() async throws {
+        let transport = ScriptedTransport()
+        let session = machine(transport)
+        try await connect(session, transport, list: [row("s1")])
+        try await until("session/control and list") {
+            transport.desk.count("session/control") == 1 && session.everListed
+        }
+
+        let conversation = session.conversation("s1")
+        session.receiveForTesting(follow: snapshot([event("turn/start", seq: 1, data: .object(["turn": 1]))]), sessionId: "s1")
+
+        await transport.answer("session/prompt", .object(["accepted": .bool(true)]))
+        await session.send(sessionId: "s1", text: "steer me")
+        let requestId = try XCTUnwrap(await transport.payloads("session/prompt").first?.path("request", "requestId")?.stringValue)
+        XCTAssertEqual(conversation.queue.count, 1)
+        XCTAssertFalse(conversation.isListed(conversation.queue[0]))
+
+        transport.desk.send("session/control", .object([
+            "type": .string("projection"),
+            "sessionId": .string("s1"),
+            "seq": .number(4),
+            "changes": .array([
+                .object([
+                    "key": .string("inbox"),
+                    "val": .object([
+                        "next-turn": .array([.object([
+                            "id": .string("srv-1"),
+                            "content": .array([.object(["type": .string("text"), "text": .string("steer me")])]),
+                            "source": .object(["kind": .string("user"), "rpcId": .string(requestId)]),
+                        ])]),
+                        "next-step": .array([]),
+                    ]),
+                ]),
+                .object([
+                    "key": .string("title"),
+                    "val": .string("Renamed live"),
+                ]),
+            ]),
+        ]))
+
+        try await until("the batched inbox and title") {
+            conversation.queue.first?.id == "srv-1" && conversation.title == "Renamed live"
+        }
+        XCTAssertEqual(conversation.queue.count, 1)
+        XCTAssertTrue(conversation.isListed(conversation.queue[0]))
+        XCTAssertEqual(session.sessions.first(where: { $0.id == "s1" })?.title, "Renamed live")
+
+        await transport.answer("session/updateQueue", .object(["accepted": .bool(true)]))
+        await session.promote(sessionId: "s1", item: conversation.queue[0])
+        let updated = await transport.payloads("session/updateQueue").first
+        XCTAssertEqual(updated?.path("request", "itemId")?.stringValue, "srv-1")
+        XCTAssertEqual(updated?.path("request", "action", "kind")?.stringValue, "steer")
+
+        transport.desk.send("session/control", .object([
+            "type": .string("projection"),
+            "sessionId": .string("s1"),
+            "seq": .number(5),
+            "changes": .array([
+                .object([
+                    "key": .string("inbox"),
+                    "val": .object(["next-turn": .array([]), "next-step": .array([])]),
+                ]),
+            ]),
+        ]))
+        try await until("inbox cleared") { conversation.queue.isEmpty }
+    }
+
+    /// Older dsh 0.2.0 flat `{ key, value }` control frames keep working too.
+    func testFlatControlProjectionStillApplies() async throws {
+        let transport = ScriptedTransport()
+        let session = machine(transport)
+        try await connect(session, transport, list: [row("s1")])
+        try await until("session/control") { transport.desk.count("session/control") == 1 }
+        let conversation = session.conversation("s1")
+
+        transport.desk.send("session/control", .object([
+            "type": .string("projection"),
+            "sessionId": .string("s1"),
+            "seq": .number(3),
+            "key": .string("inbox"),
+            "value": .object([
+                "next-turn": .array([.object([
+                    "id": .string("legacy-1"),
+                    "content": .array([.object(["type": .string("text"), "text": .string("from 0.2.0")])]),
+                ])]),
+                "next-step": .array([]),
+            ]),
+        ]))
+        try await until("legacy inbox listed") { conversation.queue.first?.id == "legacy-1" }
+        XCTAssertTrue(conversation.isListed(conversation.queue[0]))
+    }
+
+    /// A durable `user/message` retires its listed queue row immediately by
+    /// server message id, so the claimed prompt never lingers below the bubble.
+    func testClaimedUserMessageRetiresListedQueueEntry() {
+        let held = Conversation(sessionId: "s1")
+        held.adopt(snapshot: snapshot([event("turn/start", seq: 1, data: .object(["turn": 1]))]))
+        held.applyProjection(key: "inbox", value: .object([
+            "next-turn": .array([]),
+            "next-step": .array([.object([
+                "id": .string("m9"),
+                "content": .array([.object(["type": .string("text"), "text": .string("cut in now")])]),
+            ])]),
+        ]), seq: 2)
+        XCTAssertEqual(held.queue.map(\.id), ["m9"])
+
+        held.apply(event: said("cut in now", seq: 9))
+        XCTAssertTrue(held.queue.isEmpty)
+        XCTAssertEqual(held.items.count, 1)
+    }
+
     /// A rename made on this phone must not outrank the Mac's later ones.
     func testARenameHereDoesNotFreezeTheTitle() async throws {
         let transport = ScriptedTransport()

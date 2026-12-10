@@ -477,6 +477,13 @@ public final class Conversation {
             provisional.removeAll { $0.id == requestId }
             queue.removeAll { $0.id == requestId }
         }
+        // Also retire a listed queue row under its server message id as soon as
+        // the durable `user/message` lands, so a claimed steer/queued prompt
+        // never lingers in the strip if `session/follow` arrives ahead of the
+        // matching `inbox` projection on `session/control`.
+        if let serverId = message["id"]?.stringValue {
+            queue.removeAll { $0.id == serverId }
+        }
         let id = message["id"]?.stringValue ?? "u\(seq)"
         append(.user(UserTurn(id: id, text: text, images: shown, synthetic: false, at: at)))
     }

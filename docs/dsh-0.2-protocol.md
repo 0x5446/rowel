@@ -719,12 +719,14 @@ timed 模式未实测。
 
 ```ts
 { type:'baseline', value: { projections: { [sessionId]: { asOfSeq, values } } } }   // 每次打开第一帧
-{ type:'projection', sessionId, key, value: JSON, seq }                                // 之后逐键推送
+{ type:'projection', sessionId, seq, changes: [{ key, val }] }                         // dsh 0.2.2+：单事件触发的变更合并为一帧
+{ type:'projection', sessionId, key, value: JSON, seq }                                // dsh 0.2.0：旧版逐键平铺推送
 ```
 
 - baseline 只包含**当前挂载**的会话（`ctx.sessions.list()`）。[live] 新实例上 baseline 是 `{"projections":{}}`。
 - 每次重连都是完整 baseline，应替换而不是累加；同一代内用 `seq` 判断新旧（README）。
-- [live] 帧样例：`{"type":"projection","sessionId":"session-522162a9-…","key":"inbox","value":{"next-turn":[…],"next-step":[]},"seq":28}`。实测出现过的 key：`inbox`、`turnOutline`、`subagentTiming`、`sessionStats`、`contextPressure`、`contextBreakdown`、`sessionListMetadata`、`plan`、`modelSelection`、`tokenUsage`、`permissions`。
+- 客户端需同时兼容 `0.2.2+` 的 `changes: [{ key, val }]` 批量格式与 `0.2.0` 的单键 `key`/`value` 格式。
+- [live] 帧样例（0.2.0）：`{"type":"projection","sessionId":"session-522162a9-…","key":"inbox","value":{"next-turn":[…],"next-step":[]},"seq":28}`；0.2.2+ 为 `{"type":"projection","sessionId":"session-522162a9-…","seq":28,"changes":[{"key":"inbox","val":{"next-turn":[…],"next-step":[]}}]}`。实测出现过的 key：`inbox`、`turnOutline`、`subagentTiming`、`sessionStats`、`contextPressure`、`contextBreakdown`、`sessionListMetadata`、`plan`、`modelSelection`、`tokenUsage`、`permissions`。
 
 ### 6.5 工作区
 
