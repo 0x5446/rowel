@@ -272,7 +272,7 @@ Relay 看不到明文、看不到你的 dsh 地址、看不到会话内容。它
 | TLS | Caddy（apt 2.6.2），`/etc/caddy/Caddyfile` 反代到 8787，Let's Encrypt 自动续期；安全组本来就放行 80/443 |
 | maodou.me 首页 | 同一个 Caddyfile 用 `/var/www/maodou/index.html` 服务 `maodou.me`、`www.maodou.me`：只有公司名、Rowel 链接和页脚备案号（链到 beian.miit.gov.cn）。备案要求主体下已备案网站可访问，此前 maodou.me 打不开。是占位页，正式官网替换这个文件即可 |
 | 同机的 Lingome | `lingome.service` 在 :8790，`PUBLIC_URL=https://lingome.maodou.me`，目前没有对外入口。要上线就在 Caddyfile 加 `lingome.maodou.me { reverse_proxy 127.0.0.1:8790 }` 再 `systemctl reload caddy`；Caddy 现在独占 80/443，别另起一个监听它们的进程 |
-| App 备案 | 订单 2032896617402（App 名称 Rowel，iOS，接入 relay.maodou.me）2026-12-03 提交；2026-12-07 查已过阿里云初审并完成工信部短信核验，北京管局审核中 |
+| App 备案 | 订单 2032896617402（App 名称 Rowel，iOS，接入 relay.maodou.me）2026-12-03 提交；2026-12-11 北京管局审核通过，App 备案号 **`京ICP备2025126012号-3A`** |
 | 推送 | 配了 APNs 密钥（key id 8RJFJBVZXF，`/etc/rowel/apns.p8`，属主 root:rowel 0640），从北京到 APNs 已验证可达 |
 | 每日检查 | `deployed.yml` 对它跑同一套 `deployed.test.js` |
 
@@ -286,7 +286,7 @@ ssh ali-bj-01 'sudo env PATH=/opt/node24/bin:$PATH npm_config_registry=https://r
 
 **谁用它**：Mac 在中国大陆的人执行 `bridle relay cn`（Bridle 0.2.4 起），机器改到这里注册；扫码配对的链接自带 relay 地址，app 跟着走；手输短码时 app 同时问两个 relay（`RelayDirectory.claimAnywhere`）。默认永远是全球 relay——不按网络位置自动切换，免得境外用户的元数据被悄悄送进境内机器。
 
-**还差的**：等北京管局下发 App 备案号（订单 `2032896617402`，材料在 `~/.rowel/beian/`）→ 在 App Store Connect 填备案号、开中国区、提交已建好的 `1.1.1` 草稿（build `241` 已挂上，`zh-Hans` 本地化与备案名 `Rowel` 已就位，TestFlight Internal/Public Beta 已发布）。苹果的 AIGC 提示（生成式 AI 备案/安全评估）是否放行仍未知。
+**还差的**：App 备案号 `京ICP备2025126012号-3A` 已下发（2026-12-11），`1.1.1` 草稿已换挂 build `245`（含 dsh 0.2.2+ 队列实时同步修复，`zh-Hans` 本地化与备案名 `Rowel` 已就位）。因 App Store Connect API 不提供写入中国大陆 ICP 备案号的接口，需在网页端 App Information 填入 `京ICP备2025126012号-3A`、开启中国大陆销售范围，再提交 `1.1.1` 审核。苹果的 AIGC 提示（生成式 AI 备案/安全评估）是否放行仍未知。
 
 ---
 
