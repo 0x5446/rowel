@@ -58,7 +58,7 @@ There are no accounts. Pairing is a QR code in your terminal.
 The Mac side is finished and in daily use. The relay is deployed. **Rowel 1.1
 needs dsh 0.2 or newer** — dsh 0.2 replaced its whole API, and the app and Bridle
 now speak it directly. The app is on the
-[App Store](https://apps.apple.com/app/id6807263060) (everywhere except mainland China), and
+[App Store](https://apps.apple.com/app/id6807263060) (worldwide, including mainland China under `京ICP备2025126012号-3A`), and
 [TestFlight](https://testflight.apple.com/join/HHCQBu38) carries the next build. You can also build it yourself with Xcode, which is free but comes with
 [a seven-day catch](https://rowel.novabox.ai/get).
 
@@ -298,7 +298,7 @@ npx @rowel/bridle relay cn             # then restart dsh
 npx @rowel/bridle pair
 ```
 
-The app is not yet in the mainland China App Store; the relay is ready for when it is.
+Rowel 1.1.1 is live in the mainland China App Store under `京ICP备2025126012号-3A`.
 
 ### Running your own relay
 

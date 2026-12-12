@@ -286,7 +286,7 @@ ssh ali-bj-01 'sudo env PATH=/opt/node24/bin:$PATH npm_config_registry=https://r
 
 **谁用它**：Mac 在中国大陆的人执行 `bridle relay cn`（Bridle 0.2.4 起），机器改到这里注册；扫码配对的链接自带 relay 地址，app 跟着走；手输短码时 app 同时问两个 relay（`RelayDirectory.claimAnywhere`）。默认永远是全球 relay——不按网络位置自动切换，免得境外用户的元数据被悄悄送进境内机器。
 
-**还差的**：2026-12-11 已完成：App 备案号 `京ICP备2025126012号-3A` 已下发并填入 App Store Connect（App Compliance），中国大陆区域已开启（`CHN: available=true, PROCESSING_TO_AVAILABLE`），`1.1.1`（build `245`，含 dsh 0.2.2+ 队列实时同步修复、`zh-Hans` 本地化与备案名 `Rowel`）已提交 App Review（`WAITING_FOR_REVIEW`）。接下来等苹果审核与 CHN 区生效（若审核中问及 AIGC 声明再据实说明 Rowel 仅为用户本机 `dsh` 的加密遥控器、自身不提供生成式 AI 服务）。
+**已完成**：2026-12-11 App 备案号 `京ICP备2025126012号-3A` 下发并填入 App Store Connect（App Compliance），中国大陆区域（`CHN`）同日生效为 `AVAILABLE`；2026-12-12 `1.1.1`（build `245`，含 dsh 0.2.2+ 队列实时同步修复、`zh-Hans` 本地化与备案名 `Rowel`）一次过审（未触发 AIGC 拒审），并已放行发布为 `READY_FOR_SALE`（全球 175 个国家/地区含中国大陆全量上架）。
 
 ---
 
