@@ -144,6 +144,16 @@ public final class Conversation {
     /// Kept across `inbox` updates until the machine's own entry, or the
     /// message itself, says where it went.
     private var provisional: [QueuedMessage] = []
+    /// Server queue entry id -> sender `requestId` (`source.rpcId`), so a
+    /// claimed `user/message` retires its listed queue row by `rpcId` as well
+    /// as by server id.
+    private var queuedRequestId: [String: String] = [:]
+    /// Server message ids and sender `requestId`s already folded as durable
+    /// `user/message` events in the current window. Prevents a slightly lagging
+    /// `inbox` projection on `session/control` from reviving a prompt that
+    /// `session/follow` has already claimed.
+    private var confirmedUserIds: Set<String> = []
+    private var confirmedRequestIds: Set<String> = []
 
     public init(sessionId: String, title: String? = nil, cwd: String? = nil) {
         self.sessionId = sessionId
@@ -167,6 +177,8 @@ public final class Conversation {
         toolIndex = [:]
         seen = []
         runningCommands = [:]
+        confirmedUserIds = []
+        confirmedRequestIds = []
         // Projection watermarks are kept: `session/control` is a separate
         // stream, and a value it delivered after this snapshot was taken must
         // not be put back by the snapshot's older one.
@@ -473,16 +485,19 @@ public final class Conversation {
         // update, which can be missed across a reconnect.
         var shown = images
         if let requestId = message.path("source", "rpcId")?.stringValue {
+            confirmedRequestIds.insert(requestId)
             shown = Conversation.carry(clearPending(requestId), into: images)
             provisional.removeAll { $0.id == requestId }
-            queue.removeAll { $0.id == requestId }
+            queue.removeAll { $0.id == requestId || queuedRequestId[$0.id] == requestId }
         }
         // Also retire a listed queue row under its server message id as soon as
         // the durable `user/message` lands, so a claimed steer/queued prompt
         // never lingers in the strip if `session/follow` arrives ahead of the
         // matching `inbox` projection on `session/control`.
         if let serverId = message["id"]?.stringValue {
+            confirmedUserIds.insert(serverId)
             queue.removeAll { $0.id == serverId }
+            queuedRequestId.removeValue(forKey: serverId)
         }
         let id = message["id"]?.stringValue ?? "u\(seq)"
         append(.user(UserTurn(id: id, text: text, images: shown, synthetic: false, at: at)))
@@ -651,14 +666,31 @@ public final class Conversation {
     func applyInbox(_ value: JSONValue) {
         var listed: [QueuedMessage] = []
         var requestIds: Set<String> = []
+        var requestByServerId: [String: String] = [:]
         for (target, placement) in [("next-step", "steering"), ("next-turn", "queued")] {
             for message in value[target]?.arrayValue ?? [] {
                 guard let id = message["id"]?.stringValue else { continue }
-                if let requestId = message.path("source", "rpcId")?.stringValue { requestIds.insert(requestId) }
+                let requestId = message.path("source", "rpcId")?.stringValue
+                if let requestId { requestIds.insert(requestId) }
+                // A lagging `inbox` projection on `session/control` must not
+                // revive a prompt that `session/follow` has already folded.
+                if confirmedUserIds.contains(id) || (requestId.map(confirmedRequestIds.contains) ?? false) {
+                    continue
+                }
+                if let requestId { requestByServerId[id] = requestId }
                 let text = Conversation.plainText(message["content"]?.arrayValue ?? [])
                 listed.append(QueuedMessage(id: id, text: text, placement: placement))
             }
         }
+        // If this device optimistically placed a message in the transcript
+        // (`pending`) while the machine actually queued it in `inbox` — e.g.
+        // two quick sends from an idle session or a stale `running == false` —
+        // retract the premature bubble so it stays in the queue strip until
+        // the machine claims it in transcript order.
+        for requestId in requestIds {
+            clearPending(requestId)
+        }
+        queuedRequestId = requestByServerId
         provisional.removeAll { requestIds.contains($0.id) }
         queue = listed + provisional
     }

@@ -389,11 +389,13 @@ showQueued(text, id = requestId): provisional += 项；queue += 项
 inbox projection {next-step: [...], next-turn: [...]}：
     listed = next-step 的每条（placement "steering"）+ next-turn 的每条（placement "queued"）
              id = 消息 id，text = 拼接 content 里的 text
+             （若该条的 id 或 source.rpcId 已作为真实 user/message 落盘，跳过，防止滞后的 control 投影把它复活）
+    任何一条的 source.rpcId 若在 pending 里 → 从 pending 与 items 撤回乐观气泡（避免空闲态连发或 running 滞后导致的提前上屏与顺序错乱）
     provisional 中 id 出现在任何一条的 source.rpcId 里的 → 移除
     queue = listed + 剩下的 provisional
 ```
 
-`inbox` 是全量，所以替换而不是合并——只有本机发出、机器还没列出的那几条保留。真实 `user/message` 到达（§3.3）也会撤下同 rpcId 的 provisional 与 queue 项：机器把它说出口就是领取，不依赖可能在重连中错过的那次 `inbox` 更新。
+`inbox` 是全量，所以替换而不是合并——只有本机发出、机器还没列出的那几条保留。真实 `user/message` 到达（§3.3）也会按 server id 与 `source.rpcId` 撤下对应的 provisional 与 queue 项：机器把它说出口就是领取，不依赖可能在重连中错过的那次 `inbox` 更新。
 
 ---
 

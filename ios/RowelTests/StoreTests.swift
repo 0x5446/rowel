@@ -89,6 +89,112 @@ final class ConversationFoldTests: XCTestCase {
         XCTAssertEqual(held.queue.map(\.id), ["req-2"], "still on its way; nothing has said where it went")
     }
 
+    /// If two sends race while `running` is still false, the second one starts
+    /// as an optimistic `pending` bubble even though dsh queues it in `inbox`.
+    /// When `inbox` lists it, the premature bubble must be retracted so it does
+    /// not appear above earlier replies or get re-appended out of order on a
+    /// snapshot, and claiming it later retires the listed row by `rpcId` even
+    /// if the server's inbox id differs from the final message id.
+    func testInboxRetractsPrematurePendingBubble() {
+        let held = conversation()
+        held.showPending(text: "first", id: "req-1")
+        held.showPending(text: "second", id: "req-2")
+
+        held.apply(event: event("user/message", seq: 1, data: .object([
+            "id": .string("m1"), "content": text("first"),
+            "source": .object(["kind": .string("user"), "rpcId": .string("req-1")]),
+        ])))
+        held.applyProjection(key: "inbox", value: .object([
+            "next-turn": .array([.object([
+                "id": .string("srv-2"), "role": .string("user"), "content": text("second"),
+                "source": .object(["kind": .string("user"), "rpcId": .string("req-2")]),
+            ])]),
+            "next-step": .array([]),
+        ]), seq: 2)
+
+        XCTAssertEqual(held.items.map(\.id), ["m1"], "a queued message must not keep a premature transcript bubble")
+        XCTAssertFalse(held.isPending(id: "req-2"))
+        XCTAssertEqual(held.queue.map(\.id), ["srv-2"])
+
+        held.adopt(snapshot: snapshot(
+            [event("user/message", seq: 1, data: .object([
+                "id": .string("m1"), "content": text("first"),
+                "source": .object(["kind": .string("user"), "rpcId": .string("req-1")]),
+            ]))],
+            projections: .object([
+                "inbox": .object([
+                    "next-turn": .array([.object([
+                        "id": .string("srv-2"), "role": .string("user"), "content": text("second"),
+                        "source": .object(["kind": .string("user"), "rpcId": .string("req-2")]),
+                    ])]),
+                    "next-step": .array([]),
+                ]),
+            ])
+        ))
+        XCTAssertEqual(held.items.map(\.id), ["m1"], "snapshot must not re-append a message already moved to inbox")
+        XCTAssertEqual(held.queue.map(\.id), ["srv-2"])
+
+        held.apply(event: event("user/message", seq: 5, data: .object([
+            "id": .string("m5"), "content": text("second"),
+            "source": .object(["kind": .string("user"), "rpcId": .string("req-2")]),
+        ])))
+        XCTAssertEqual(held.items.map(\.id), ["m1", "m5"])
+        XCTAssertTrue(held.queue.isEmpty, "claiming by rpcId retires the listed inbox row immediately")
+    }
+
+    /// Reconnecting before any live `inbox` projection arrived: the snapshot's
+    /// own `inbox` projection runs before `pending` is re-appended, so a
+    /// queued prompt is moved into the strip rather than appended at the bottom.
+    func testSnapshotInboxRetractsPendingBeforeReappending() {
+        let held = conversation()
+        held.showPending(text: "queued while away", id: "req-2")
+
+        held.adopt(snapshot: snapshot(
+            [event("user/message", seq: 4, data: .object([
+                "id": .string("m4"), "content": text("earlier"),
+                "source": .object(["kind": .string("user")]),
+            ]))],
+            projections: .object([
+                "inbox": .object([
+                    "next-turn": .array([.object([
+                        "id": .string("srv-2"), "role": .string("user"), "content": text("queued while away"),
+                        "source": .object(["kind": .string("user"), "rpcId": .string("req-2")]),
+                    ])]),
+                    "next-step": .array([]),
+                ]),
+            ])
+        ))
+
+        XCTAssertEqual(held.items.map(\.id), ["m4"])
+        XCTAssertFalse(held.isPending(id: "req-2"))
+        XCTAssertEqual(held.queue.map(\.id), ["srv-2"])
+    }
+
+    /// If `session/follow` delivers a durable `user/message` ahead of a
+    /// lagging `inbox` projection on `session/control`, that stale projection
+    /// must not revive the already-claimed prompt in the queue strip.
+    func testLaggingInboxDoesNotReviveClaimedMessage() {
+        let held = conversation()
+        held.adopt(snapshot: snapshot([
+            event("turn/start", seq: 1, data: .object(["turn": 1])),
+        ]))
+        held.apply(event: event("user/message", seq: 9, data: .object([
+            "id": .string("m9"), "content": text("already spoken"),
+            "source": .object(["kind": .string("user"), "rpcId": .string("req-9")]),
+        ])))
+
+        held.applyProjection(key: "inbox", value: .object([
+            "next-turn": .array([]),
+            "next-step": .array([.object([
+                "id": .string("m9"), "role": .string("user"), "content": text("already spoken"),
+                "source": .object(["kind": .string("user"), "rpcId": .string("req-9")]),
+            ])]),
+        ]), seq: 8)
+
+        XCTAssertTrue(held.queue.isEmpty)
+        XCTAssertEqual(held.items.map(\.id), ["m9"])
+    }
+
     func testUserAndAssistantMessagesRender() {
         let held = conversation()
         held.apply(event: event("user/message", seq: 1, data: .object([
