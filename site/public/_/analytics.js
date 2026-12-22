@@ -44,8 +44,13 @@
     var copy = el.closest('.term[data-copy] .copy')
     if (copy) {
       var command = copy.closest('.term').getAttribute('data-copy')
+      var kind = /relay cn|npmmirror/.test(command) ? 'china'
+        : /bridle-plugin/.test(command) ? 'plugin'
+        : /install/.test(command) ? 'install'
+        : /--code/.test(command) ? 'pair-code'
+        : 'pair'
       ph.capture('install_copy', {
-        command: /install/.test(command) ? 'install' : /--code/.test(command) ? 'pair-code' : 'pair',
+        command: kind,
         placement: placement(copy)
       })
       return

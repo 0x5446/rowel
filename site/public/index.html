@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rowel — the iPhone app for DeepSeek Harness. Answer your agent from anywhere.</title>
-<meta name="description" content="Rowel is the open-source iPhone app for the DeepSeek Harness (dsh) on your Mac. When the agent stops to ask, your phone buzzes, you see the exact command, and one tap unblocks it. End-to-end encrypted. No account. Open source.">
+<title>Rowel — open-source, E2EE iPhone app for DeepSeek Harness (dsh)</title>
+<meta name="description" content="Rowel (rowel.novabox.ai) is the MIT open-source iPhone app for DeepSeek Harness (dsh) on your Mac or Linux machine. When the agent stops to ask, your phone buzzes, you see the exact command, and one tap unblocks it. End-to-end encrypted. No account.">
 <meta name="theme-color" content="#07080b">
 <meta property="og:title" content="Rowel — the iPhone app for DeepSeek Harness">
 <meta property="og:description" content="Answer your DeepSeek Harness from anywhere. End-to-end encrypted, no account, open source.">
@@ -39,17 +39,17 @@
       <h1>Your DeepSeek Harness is waiting on you.<br><span class="grad">Answer from anywhere.</span></h1>
       <p class="sub">
         Rowel is the open-source iPhone app for <code>dsh</code>, the DeepSeek
-        Harness on your Mac. When the agent stops to ask, your phone buzzes,
-        you see the exact command, and one tap unblocks it.
+        Harness on your Mac or Linux machine. When the agent stops to ask, your
+        phone buzzes, you see the exact command, and one tap unblocks it.
       </p>
       <div class="actions">
         <a class="btn" href="https://apps.apple.com/app/id6807263060">Get it on the App Store</a>
         <a class="btn btn-ghost" href="https://github.com/0x5446/rowel">View on GitHub</a>
       </div>
-      <div class="term" data-copy="curl -fsSL https://rowel.novabox.ai/install | sh">
+      <div class="term" data-copy="dsh plugin add @rowel/bridle-plugin">
         <span class="prompt">$</span>
-        <code>curl -fsSL https://rowel.novabox.ai/install | sh</code>
-        <button type="button" class="copy" aria-label="Copy the install command">Copy</button>
+        <code>dsh plugin add @rowel/bridle-plugin</code>
+        <button type="button" class="copy" aria-label="Copy the plugin install command">Copy</button>
       </div>
       <ul class="trust">
         <li>Open source, MIT</li>
@@ -57,7 +57,7 @@
         <li>No account</li>
         <li>Free</li>
       </ul>
-      <p class="requires">Requires the <a href="https://github.com/deepseek-ai/deepseek-harness">DeepSeek Harness</a> on a Mac. Not a remote for other coding agents.</p>
+      <p class="requires">Requires <a href="https://github.com/deepseek-ai/deepseek-harness">DeepSeek Harness</a> (dsh 0.2+ / 0.3) on macOS or Linux. Not a remote for other coding agents.</p>
     </div>
     <div class="hero-phone">
       <div class="phone">
@@ -210,40 +210,51 @@
 
 <section class="wrap setup" id="setup">
   <h2 class="section-title">Set up in a minute.</h2>
-  <p class="section-sub">One prerequisite: a Mac running the <a href="https://github.com/deepseek-ai/deepseek-harness">DeepSeek Harness</a>.</p>
+  <p class="section-sub">One prerequisite: a Mac or Linux machine running <a href="https://github.com/deepseek-ai/deepseek-harness">DeepSeek Harness</a> (<code>dsh</code> 0.2+ or 0.3).</p>
   <ol class="steps">
     <li>
       <span class="step">1</span>
-      <h3>Install Bridle on the Mac</h3>
+      <h3>Install the Bridle plugin in dsh</h3>
+      <div class="term" data-copy="dsh plugin add @rowel/bridle-plugin">
+        <span class="prompt">$</span>
+        <code>dsh plugin add @rowel/bridle-plugin</code>
+        <button type="button" class="copy" aria-label="Copy the plugin install command">Copy</button>
+      </div>
+      <p>Restart <code>dsh</code> after installing so Bridle runs inside it automatically (needs pnpm, which <code>dsh plugin</code> uses). No pnpm, or prefer a standalone CLI? Use the installer script:</p>
       <div class="term" data-copy="curl -fsSL https://rowel.novabox.ai/install | sh">
         <span class="prompt">$</span>
         <code>curl -fsSL https://rowel.novabox.ai/install | sh</code>
         <button type="button" class="copy" aria-label="Copy the install command">Copy</button>
       </div>
-      <p>Needs Node 22+ and git — it stops and says so if either is missing — and <code>dsh</code> 0.2 or newer. Still on dsh 0.1? Add <code>ROWEL_REF=v0.1.7</code> and use app 1.0; upgrading dsh is one-way, so see <a href="https://github.com/0x5446/rowel#upgrading-from-dsh-01">the upgrade notes</a> first.</p>
+      <p>Needs Node 22+ and git, plus <code>dsh</code> 0.2 or newer. Still on dsh 0.1? Add <code>ROWEL_REF=v0.1.7</code> and use app 1.0; upgrading dsh is one-way, so see <a href="https://github.com/0x5446/rowel#upgrading-from-dsh-01">the upgrade notes</a> first.</p>
     </li>
     <li>
       <span class="step">2</span>
       <h3>Pair</h3>
-      <div class="term" data-copy="bridle pair">
+      <div class="term" data-copy="npx @rowel/bridle pair">
         <span class="prompt">$</span>
-        <code>bridle pair</code>
+        <code>npx @rowel/bridle pair</code>
         <button type="button" class="copy" aria-label="Copy the pairing command">Copy</button>
       </div>
-      <p>Prints a QR code. With no Bridle running yet, it becomes one and stays running.</p>
+      <p>Prints a QR code (or run <code>bridle pair</code> if installed via the script). Over SSH or without a camera, add <code>--code</code> to get an 8-character short code.</p>
     </li>
     <li>
       <span class="step">3</span>
       <h3>Scan it with Rowel</h3>
-      <p>Tap <em>Connect a Mac</em>, then <em>I've run it — scan the code</em>. No camera? <code>bridle pair --code</code> gives you a code to type, and you accept the phone on the Mac.</p>
+      <p>Tap <em>Connect a Mac</em>, then <em>I've run it — scan the code</em>. Paired for good — it reconnects on its own. On a standalone install, run <code>bridle service install</code> to keep it running after login (<code>launchd</code> on macOS, <code>systemd --user</code> on Linux).</p>
     </li>
   </ol>
-  <p class="after">Paired for good — it reconnects on its own. To keep Bridle running after you close the terminal: Ctrl-C, then <code>bridle service install</code>.</p>
+  <p class="after"><strong>In mainland China?</strong> Use npmmirror and switch to the Beijing relay (<code>wss://relay.maodou.me</code>, same E2EE protocol, full APNs lock-screen push), then restart <code>dsh</code>:</p>
+  <div class="term" data-copy="npm config set registry https://registry.npmmirror.com && dsh plugin add @rowel/bridle-plugin && npx @rowel/bridle relay cn">
+    <span class="prompt">$</span>
+    <code>npm config set registry https://registry.npmmirror.com &amp;&amp; dsh plugin add @rowel/bridle-plugin &amp;&amp; npx @rowel/bridle relay cn</code>
+    <button type="button" class="copy" aria-label="Copy the mainland China setup command">Copy</button>
+  </div>
 </section>
 
 <section class="wrap get" id="get">
   <h2 class="section-title">Get the app.</h2>
-  <p class="section-sub">Rowel 1.1, for dsh 0.2, is on the App Store worldwide, including mainland China. TestFlight carries the next build.</p>
+  <p class="section-sub">Rowel 1.1.2, for dsh 0.2+ / 0.3, is on the App Store worldwide, including mainland China. TestFlight carries the next build.</p>
   <div class="get-grid">
     <div class="card get-card">
       <h3>App Store</h3>

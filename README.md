@@ -35,7 +35,7 @@ did, answer the question it is blocked on, start the next thing from a train.
 | Piece | What it is | Where it runs |
 |---|---|---|
 | **Rowel** | the iOS app | your iPhone |
-| **Bridle** | a companion process that speaks for the harness | the Mac running `dsh` |
+| **Bridle** | a companion process / dsh plugin that speaks for the harness | the Mac or Linux machine running `dsh` |
 | **Relay** | a content-blind switchboard | the public internet — ours (free, nothing to set up), or yours |
 
 ```
@@ -55,9 +55,7 @@ There are no accounts. Pairing is a QR code in your terminal.
 
 ## Where this is
 
-The Mac side is finished and in daily use. The relay is deployed. **Rowel 1.1
-needs dsh 0.2 or newer** — dsh 0.2 replaced its whole API, and the app and Bridle
-now speak it directly. The app is on the
+The host side (macOS and Linux) is finished and in daily use. Both relays (global and mainland China) are deployed. **Rowel 1.1.2 works with dsh 0.2 and 0.3** — dsh 0.2+ replaced its whole API, and the app and Bridle speak it directly. The app is on the
 [App Store](https://apps.apple.com/app/id6807263060) (worldwide, including mainland China under `京ICP备2025126012号-3A`), and
 [TestFlight](https://testflight.apple.com/join/HHCQBu38) carries the next build. You can also build it yourself with Xcode, which is free but comes with
 [a seven-day catch](https://rowel.novabox.ai/get).
@@ -68,27 +66,36 @@ Still on dsh 0.1? Bridle 0.1.x and app 1.0 go on working with it; install with
 
 ## Getting it running
 
-### 1. Install Bridle on the Mac
+### 1. Install Bridle (macOS or Linux)
 
-```sh
-curl -fsSL https://rowel.novabox.ai/install | sh
-```
-
-Needs Node 22+ and git — the script installs neither; it stops and tells you
-what is missing — and dsh 0.2, which it checks for and warns about. Everything it installs lives in `~/.rowel`, plus one symlink onto
-your PATH (and npm's usual cache). It is 144 lines, over a third of them
-comments, if you would rather read it before running it.
-
-**Or, as a dsh plugin from npm** (needs pnpm, which `dsh plugin` uses):
+**Recommended — as a dsh plugin from npm** (needs pnpm, which `dsh plugin` uses):
 
 ```sh
 dsh plugin add @rowel/bridle-plugin    # then restart dsh
 npx @rowel/bridle pair
 ```
 
-This runs Bridle inside dsh, so the next section's "if dsh is already
-running" is already taken care of. Pick one way: if you used
-`bridle plugin install` before, run `bridle plugin uninstall` first.
+This runs Bridle inside `dsh`, so signing in to an already-running `dsh` is already taken care of. Pick one install method: if you used `bridle plugin install` before, run `bridle plugin uninstall` first.
+
+**In mainland China?** Use npmmirror and switch to the Beijing relay (`wss://relay.maodou.me`, same E2EE protocol, full APNs lock-screen push) — see [In mainland China](#in-mainland-china):
+
+```sh
+npm config set registry https://registry.npmmirror.com
+dsh plugin add @rowel/bridle-plugin
+npx @rowel/bridle relay cn             # then restart dsh
+npx @rowel/bridle pair
+```
+
+**Or, as a standalone CLI via the install script** (no pnpm needed):
+
+```sh
+curl -fsSL https://rowel.novabox.ai/install | sh
+```
+
+Needs Node 22+ and git — the script installs neither; it stops and tells you
+what is missing — and dsh 0.2+, which it checks for and warns about. Everything it installs lives in `~/.rowel`, plus one symlink onto
+your PATH (and npm's usual cache). It is 144 lines, over a third of them
+comments, if you would rather read it before running it.
 
 ### 2. Pair
 
@@ -125,8 +132,7 @@ and asks you to accept it, and you check it against the key the phone shows.
 bridle service install
 ```
 
-Starts after login and survives closing the terminal. `bridle service uninstall`
-takes it back off.
+Starts after login and survives closing the terminal (`launchd` on macOS, `systemd --user` on Linux). `bridle service uninstall` takes it back off. (Not needed if Bridle runs inside `dsh` via `@rowel/bridle-plugin`.)
 
 ## The `bridle` command
 
@@ -298,7 +304,7 @@ npx @rowel/bridle relay cn             # then restart dsh
 npx @rowel/bridle pair
 ```
 
-Rowel 1.1.1 is live in the mainland China App Store under `京ICP备2025126012号-3A`.
+Rowel 1.1.2 is live in the mainland China App Store under `京ICP备2025126012号-3A`.
 
 ### Running your own relay
 
