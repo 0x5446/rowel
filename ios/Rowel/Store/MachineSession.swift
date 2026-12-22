@@ -107,6 +107,8 @@ public final class MachineSession {
     /// Called when the machine reports where it can be dialled directly now,
     /// so the owner can persist the addresses for the next cold start.
     public var learnedDirect: (([String]) -> Void)?
+    /// Called after a remote approval answer is accepted by the machine.
+    public var onApprovalAnswered: (() -> Void)?
     /// Whether this connection's streams are open — false from a handshake or
     /// a dsh outage until `attach` runs.
     @ObservationIgnored private var attached = false
@@ -1433,6 +1435,7 @@ public final class MachineSession {
         approvals[approval.sessionId] = nil
         do {
             try await harness.answerApproval(approval, allow: allow)
+            onApprovalAnswered?()
         } catch {
             // Back only if it is still this client's to answer and nothing
             // newer has taken its place.

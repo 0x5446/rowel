@@ -564,4 +564,4 @@ npx wrangler deploy --config site/wrangler.jsonc
 
 ## 域名本身
 
-`novabox.ai` 的注册到期日是 **2026-10-07**，从今天（2026-08-15）算还有 53 天。GoDaddy 那边确认一下自动续费是开的——域名一掉，所有已配对的 Bridle 会同时连不上 Relay（局域网直连还能用，因为那条路不经过域名）。
+`novabox.ai` 已于 2026-10 续费至 **2028-10-07**（RDAP 实测确认）。保持自动续费开启——域名一掉，所有已配对的 Bridle 会同时连不上全球 Relay（局域网直连和国内中继 `relay.maodou.me` 不受影响）。

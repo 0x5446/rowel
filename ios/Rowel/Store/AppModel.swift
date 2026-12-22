@@ -36,6 +36,7 @@ public final class AppModel {
     public let notifier: Notifier
     /// Where iOS says this phone can be reached; see `Push.swift`.
     public let push: PushRegistrar
+    public let reviewPrompt: ReviewPrompt
     public let clientVersion: String
 
     private var identity: StaticKeyPair?
@@ -53,6 +54,7 @@ public final class AppModel {
         self.clientVersion = clientVersion ?? AppModel.bundleVersion
         self.notifier = notifier ?? Notifier()
         self.push = PushDelegate.registrar
+        self.reviewPrompt = ReviewPrompt(defaults: defaults)
         deviceName = defaults.string(forKey: Keys.deviceName) ?? AppModel.defaultDeviceName
         #if DEBUG
         // A UI test seam. The welcome flow only exists for a device that has
@@ -138,6 +140,9 @@ public final class AppModel {
             guard self.machines[index].direct != addresses else { return }
             self.machines[index].direct = addresses
             self.persist()
+        }
+        session.onApprovalAnswered = { [weak self] in
+            self?.reviewPrompt.recordApproval()
         }
         active = session
         session.start()

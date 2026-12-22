@@ -706,4 +706,38 @@ final class LoadingTests: XCTestCase {
         guard case .tool(let card)? = held.items.last else { return XCTFail("no card") }
         XCTAssertFalse(card.running, "the result was spent before it had anywhere to land")
     }
+
+    /// Rating prompts wait until the third accepted remote approval, fire at
+    /// most once per marketing version, and ignore failed approval answers.
+    func testReviewPromptFiresOnceAfterThirdSuccessfulApproval() async throws {
+        var asks = 0
+        let prompt = ReviewPrompt(defaults: suite, currentVersion: "1.1.3") { asks += 1 }
+        let transport = ScriptedTransport()
+        let session = machine(transport)
+        session.onApprovalAnswered = { prompt.recordApproval() }
+
+        let req = ApprovalRequest(
+            id: "ev-1", clientId: "c-1", sessionId: "s1",
+            approvalId: "call-1", toolName: "bash", reason: "run tests", at: Date()
+        )
+
+        // A failed answer does not count toward the threshold.
+        await transport.fail("$events/result", code: "timeout")
+        await session.answer(approval: req, allow: true)
+        XCTAssertEqual(asks, 0)
+
+        // First two accepted approvals stay silent; the third asks once.
+        for expected in [0, 0, 1, 1] {
+            await transport.answer("$events/result", .emptyObject)
+            await session.answer(approval: req, allow: true)
+            XCTAssertEqual(asks, expected)
+        }
+
+        // A later version may ask once again.
+        let nextVersion = ReviewPrompt(defaults: suite, currentVersion: "1.1.4") { asks += 1 }
+        XCTAssertTrue(nextVersion.recordApproval())
+        XCTAssertEqual(asks, 2)
+        XCTAssertFalse(nextVersion.recordApproval())
+        XCTAssertEqual(asks, 2)
+    }
 }
